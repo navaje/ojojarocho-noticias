@@ -1,16 +1,14 @@
 <?php
 /**
  * Plugin Name: Ojo Jarocho Noticias
- * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica (vialidad/clima/seguridad/general), publica en la categoría "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.0
+ * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
+ * Version: 3.0.1
  * Author: ojojarocho.online
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
-
-define('OJN_DIR', plugin_dir_path(__FILE__));
 
 add_filter('cron_schedules', function ($schedules) {
     $schedules['ojn_30min'] = array('interval' => 1800, 'display' => 'Cada 30 minutos (Ojo Jarocho Noticias)');
@@ -34,7 +32,7 @@ add_action('ojn_fetch_news', function () {
     ojn_run_bot(false);
 });
 
-// Seguridad: si el cron se perdió (p. ej. al actualizar el plugin por el editor), se re-programa solo
+// Seguridad: si el cron se perdio al actualizar el plugin, se re-programa solo
 add_action('init', function () {
     if (!wp_next_scheduled('ojn_fetch_news')) {
         wp_schedule_event(time() + 60, 'ojn_30min', 'ojn_fetch_news');
@@ -579,7 +577,7 @@ function ojn_admin_page() {
         update_option('ojn_x_at', sanitize_text_field($_POST['ojn_x_at'] ?? ''));
         update_option('ojn_x_ats', sanitize_text_field($_POST['ojn_x_ats'] ?? ''));
         update_option('ojn_hashtags', sanitize_text_field($_POST['ojn_hashtags'] ?? '#Cardel #Veracruz #Xalapa #NoticiasLocales'));
-        $auto = isset($_POST['ojn_auto_types']) ? array_map('sanitize_key', $_POST['ojn_auto_types']) : array();
+        $auto = isset($_POST['ojn_auto_types']) ? array_map('sanitize_key', (array) $_POST['ojn_auto_types']) : array();
         update_option('ojn_auto_types', $auto);
         $feeds_en = array();
         foreach (ojn_feeds() as $f) {
@@ -596,55 +594,56 @@ function ojn_admin_page() {
     $auto = get_option('ojn_auto_types', ojn_default_auto_types());
     $enabled = get_option('ojn_feeds_enabled', null);
     $log = get_option('ojn_log', array());
-    ?>
-    <div class="wrap">
-        <h1>📰 Noticias bot — ojojarocho.online</h1>
-        <p>Última corrida automática: <strong><?php echo esc_h
-tml($last); ?></strong></p>
-        <p style="color:#666">Diagnóstico del servidor: cURL=<?php echo function_exists('curl_init') ? 'sí' : 'NO'; ?> · allow_url_fopen=<?php echo (ini_get('allow_url_fopen') ? 'sí' : 'NO'); ?></p>
-        <p>El bot corre solo cada 30 minutos (WP-Cron). Si tu sitio recibe visitas, se ejecuta al vuelo; si no, configura un cron externo que pegue <code>https://<?php echo esc_html(parse_url(home_url(), PHP_URL_HOST)); ?>/wp-cron.php</code> cada 30 min.</p>
+    $host = esc_html(parse_url(home_url(), PHP_URL_HOST));
 
-        <h2>▶ Ejecutar ahora</h2>
-        <form method="post">
-            <?php wp_nonce_field('ojn_run'); ?>
-            <input type="hidden" name="ojn_run" value="1">
-            <p><button class="button button-primary">Buscar noticias y publicar ahora</button></p>
-        </form>
+    echo '<div class="wrap">';
+    echo '<h1>&#128240; Noticias bot &mdash; ojojarocho.online</h1>';
+    echo '<p>Última corrida automática: <strong>' . esc_html($last) . '</strong></p>';
+    echo '<p style="color:#666">Diagnóstico del servidor: cURL=' . (function_exists('curl_init') ? 'sí' : 'NO') . ' · allow_url_fopen=' . (ini_get('allow_url_fopen') ? 'sí' : 'NO') . '</p>';
+    echo '<p>El bot corre solo cada 30 minutos (WP-Cron). Si tu sitio recibe visitas, se ejecuta al vuelo; si no, configura un cron externo que pegue <code>https://' . $host . '/wp-cron.php</code> cada 30 min.</p>';
 
-        <h2>⚙ Configuración</h2>
-        <form method="post">
-            <?php wp_nonce_field('ojn_save'); ?>
-            <input type="hidden" name="ojn_save" value="1">
-            <table class="form-table">
-                <tr><th scope="row">Facebook Page ID</th><td><input type="text" name="ojn_fb_page_id" value="<?php echo esc_attr($fb_page); ?>" class="regular-text"></td></tr>
-                <tr><th scope="row">Facebook Page Access Token</th><td><input type="password" name="ojn_fb_token" value="<?php echo esc_attr($fb_tok); ?>" class="regular-text"> <span class="description">vacío = no publica en redes</span></td></tr>
-                <tr><th scope="row">Instagram User ID</th><td><input type="text" name="ojn_ig_id" value="<?php echo esc_attr($ig); ?>" class="regular-text"></td></tr>
-                <tr><th scope="row">X (Twitter) API Key</th><td><input type="text" name="ojn_x_ck" value="<?php echo esc_attr(get_option('ojn_x_ck', '')); ?>" class="regular-text"></td></tr>
-                <tr><th scope="row">X (Twitter) API Key Secret</th><td><input type="password" name="ojn_x_cs" value="<?php echo esc_attr(get_option('ojn_x_cs', '')); ?>" class="regular-text"></td></tr>
-                <tr><th scope="row">X (Twitter) Access Token</th><td><input type="text" name="ojn_x_at" value="<?php echo esc_attr(get_option('ojn_x_at', '')); ?>" class="regular-text"></td></tr>
-                <tr><th scope="row">X (Twitter) Access Token Secret</th><td><input type="password" name="ojn_x_ats" value="<?php echo esc_attr(get_option('ojn_x_ats', '')); ?>" class="regular-text"> <span class="description">vacío = no publica en X</span></td></tr>
-                <tr><th scope="row">Hashtags</th><td><input type="text" name="ojn_hashtags" value="<?php echo esc_attr($hashtags); ?>" class="regular-text"></td></tr>
-            </table>
-            <h3>Tipos que se publican solos (el resto queda pendiente de tu revisión)</h3>
-            <?php foreach (ojn_tipos() as $key => $t): ?>
-                <label style="margin-right:18px"><input type="checkbox" name="ojn_auto_ty
-pes[]" value="<?php echo esc_attr($key); ?>" <?php checked(in_array($key, (array) $auto, true)); ?>> <?php echo $t['emoji'] . ' ' . esc_html($t['label']); ?></label>
-            <?php endforeach; ?>
-            <h3>Fuentes (feeds) activas</h3>
-            <?php foreach (ojn_feeds() as $f): ?>
-                <label style="display:block;margin:2px 0"><input type="checkbox" name="ojn_feed_on[<?php echo esc_attr($f['name']); ?>]" value="1" <?php checked($enabled === null || !empty($enabled[$f['name']])); ?>> <?php echo esc_html($f['name']); ?> <code><?php echo esc_html($f['url']); ?></code></label>
-            <?php endforeach; ?>
-            <p><button class="button button-primary">Guardar configuración</button></p>
-        </form>
+    echo '<h2>&#9654; Ejecutar ahora</h2>';
+    echo '<form method="post">';
+    wp_nonce_field('ojn_run');
+    echo '<input type="hidden" name="ojn_run" value="1">';
+    echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button></p>';
+    echo '</form>';
 
-        <h2>📋 Últimas corridas (log)</h2>
-        <div style="background:#0b1220;color:#cbd5e1;padding:12px;border-radius:8px;max-height:320px;overflow:auto;font-family:monospace;font-size:12px">
-            <?php foreach ($log as $line) { echo esc_html($line) . "<br>\n"; } ?>
-        </div>
-    </div>
-    <?php
+    echo '<h2>&#9881; Configuración</h2>';
+    echo '<form method="post">';
+    wp_nonce_field('ojn_save');
+    echo '<input type="hidden" name="ojn_save" value="1">';
+    echo '<table class="form-table">';
+    echo '<tr><th scope="row">Facebook Page ID</th><td><input type="text" name="ojn_fb_page_id" value="' . esc_attr($fb_page) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">Facebook Page Access Token</th><td><input type="password" name="ojn_fb_token" value="' . esc_attr($fb_tok) . '" class="regular-text"> <span class="description">vacío = no publica en redes</span></td></tr>';
+    echo '<tr><th scope="row">Instagram User ID</th><td><input type="text" name="ojn_ig_id" value="' . esc_attr($ig) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">X (Twitter) API Key</th><td><input type="text" name="ojn_x_ck" value="' . esc_attr(get_option('ojn_x_ck', '')) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">X (Twitter) API Key Secret</th><td><input type="password" name="ojn_x_cs" value="' . esc_attr(get_option('ojn_x_cs', '')) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">X (Twitter) Access Token</th><td><input type="text" name="ojn_x_at" value="' . esc_attr(get_option('ojn_x_at', '')) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">X (Twitter) Access Token Secret</th><td><input type="password" name="ojn_x_ats" value="' . esc_attr(get_option('ojn_x_ats', '')) . '" class="regular-text"> <span class="description">vacío = no publica en X</span></td></tr>';
+    echo '<tr><th scope="row">Hashtags</th><td><input type="text" name="ojn_hashtags" value="' . esc_attr($hashtags) . '" class="regular-text"></td></tr>';
+    echo '</table>';
+
+    echo '<h3>Tipos que se publican solos (el resto queda pendiente de tu revisión)</h3>';
+    foreach (ojn_tipos() as $key => $t) {
+        echo '<label style="margin-right:18px"><input type="checkbox" name="ojn_auto_types[]" value="' . esc_attr($key) . '"' . (in_array($key, (array) $auto, true) ? ' checked' : '') . '> ' . $t['emoji'] . ' ' . esc_html($t['label']) . '</label>';
+    }
+    echo '<h3>Fuentes (feeds) activas</h3>';
+    foreach (ojn_feeds() as $f) {
+        $on = ($enabled === null || !empty($enabled[$f['name']]));
+        echo '<label style="display:block;margin:2px 0"><input type="checkbox" name="ojn_feed_on[' . esc_attr($f['name']) . ']" value="1"' . ($on ? ' checked' : '') . '> ' . esc_html($f['name']) . ' <code>' . esc_html($f['url']) . '</code></label>';
+    }
+    echo '<p><button class="button button-primary">Guardar configuración</button></p>';
+    echo '</form>';
+
+    echo '<h2>&#128203; Últimas corridas (log)</h2>';
+    echo '<div style="background:#0b1220;color:#cbd5e1;padding:12px;border-radius:8px;max-height:320px;overflow:auto;font-family:monospace;font-size:12px">';
+    foreach ((array) $log as $line) {
+        echo esc_html($line) . '<br>';
+    }
+    echo '</div>';
+    echo '</div>';
 }
-
 
 function ojn_news_list_page() {
     echo '<div class="wrap"><h1>Noticias locales</h1>';
@@ -666,7 +665,7 @@ function ojn_news_list_page() {
         $q->the_post();
         $tipo  = get_post_meta(get_the_ID(), '_oj_tipo', true) ?: 'general';
         $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
-        $estado = get_post_status() === 'publish' ? '✅ Publicada' : '⏳ Pendiente';
+        $estado = get_post_status() === 'publish' ? '&#9989; Publicada' : '&#9203; Pendiente';
         echo '<tr><td><a href="' . esc_url(get_edit_post_link(get_the_ID())) . '">' . esc_html(get_the_title()) . '</a></td>'
             . '<td>' . esc_html($tipo) . '</td><td>' . $estado . '</td>'
             . '<td>' . esc_html($lugar ?: 'Veracruz') . '</td>'
@@ -777,8 +776,8 @@ function ojn_badge($tipo) {
 }
 
 function ojn_meta_html($lugar) {
-    return '<p class="ojn-meta"><span>📍 ' . esc_html($lugar ?: 'Veracruz') . '</span>'
-        . '<span class="ojn-hace">🕒 hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></p>';
+    return '<p class="ojn-meta"><span>&#128205; ' . esc_html($lugar ?: 'Veracruz') . '</span>'
+        . '<span class="ojn-hace">&#128338; hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></p>';
 }
 
 add_shortcode('noticias_hoy', function ($atts) {
@@ -812,10 +811,10 @@ add_shortcode('noticias_hoy', function ($atts) {
     // Tabs de filtro
     $tabs = '<div class="ojn-tabs">'
         . '<button class="ojn-tab ojn-active" data-filtro="todos">Todas</button>'
-        . '<button class="ojn-tab" data-filtro="seguridad">🚨 Seguridad</button>'
-        . '<button class="ojn-tab" data-filtro="vialidad">🚧 Alerta vial</button>'
-        . '<button class="ojn-tab" data-filtro="clima">⛈️ Clima</button>'
-        . '<button class="ojn-tab" data-filtro="general">📰 Locales</button>'
+        . '<button class="ojn-tab" data-filtro="seguridad">Seguridad</button>'
+        . '<button class="ojn-tab" data-filtro="vialidad">Alerta vial</button>'
+        . '<button class="ojn-tab" data-filtro="clima">Clima</button>'
+        . '<button class="ojn-tab" data-filtro="general">Locales</button>'
         . '</div>';
 
     // Hero: la noticia más reciente que no sea un pronóstico genérico
@@ -868,7 +867,7 @@ add_shortcode('noticias_recientes', function ($atts) {
         $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
         $html .= '<li>' . ojn_badge($tipo)
             . '<a href="' . esc_url(get_permalink()) . '">' . esc_html(get_the_title()) . '</a>'
-            . '<span class="ojn-meta">📍 ' . esc_html($lugar ?: 'Veracruz')
+            . '<span class="ojn-meta">&#128205; ' . esc_html($lugar ?: 'Veracruz')
             . ' · hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></li>';
     }
     wp_reset_postdata();
