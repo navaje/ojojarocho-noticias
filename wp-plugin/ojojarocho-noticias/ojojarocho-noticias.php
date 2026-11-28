@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.6
+ * Version: 3.0.7
  * Author: ojojarocho.online
  */
 
@@ -469,8 +469,9 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
     $tok = get_option('ojn_fb_token', '');
     $ig = get_option('ojn_ig_id', '');
     $hashtags = get_option('ojn_hashtags', '#Cardel #Veracruz #Xalapa #NoticiasLocales');
-    if (!$page || !$tok) { ojn_log('Social deshabilitado (faltan FB_PAGE_ID / token)'); return; }
     $msg = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . "\n\n🔗 Leer en ojojarocho.online: " . $post_url . "\n\nFuente: " . $fuente . "\n" . $hashtags;
+    ojn_x_post($msg);
+    if (!$page || !$tok) { ojn_log('Facebook deshabilitado (faltan FB_PAGE_ID / token)'); return; }
     $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/feed', array(
         'timeout' => 30,
         'body' => array('message' => $msg, 'link' => $post_url, 'access_token' => $tok),
@@ -499,7 +500,6 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
             ojn_log('Error IG media: ' . wp_remote_retrieve_body($r1));
         }
     }
-    ojn_x_post($msg);
 }
 
 function ojn_run_bot($manual = false) {
@@ -642,6 +642,24 @@ function ojn_admin_page() {
         $r = ojn_run_bot(true);
         echo '<div class="notice notice-success"><p><strong>Ejecutado:</strong> ' . esc_html($r['msg']) . '</p></div>';
     }
+    if (isset($_POST['ojn_test']) && check_admin_referer('ojn_test')) {
+        $img = null;
+        $tq = new WP_Query(array(
+            'post_type' => 'post',
+            'post_status' => 'publish',
+            'category_name' => 'noticias-locales',
+            'posts_per_page' => 1,
+            'fields' => 'ids',
+            'no_found_rows' => true,
+        ));
+        if ($tq->have_posts() && !empty($tq->posts[0])) {
+            $img = get_the_post_thumbnail_url((int) $tq->posts[0], 'large');
+        }
+        wp_reset_postdata();
+        ojn_log('PRUEBA DE REDES: enviando mensaje de prueba...');
+        ojn_social_crosspost('&#129514;', 'Prueba', 'Veracruz', 'Publicación de prueba del bot de noticias de ojojarocho.online', home_url('/noticias-de-hoy/'), 'ojojarocho.online', $img);
+        echo '<div class="notice notice-success"><p><strong>Prueba enviada.</strong> Revisa el resultado de cada red en el log de abajo (Facebook / Instagram / X).</p></div>';
+    }
     if (isset($_POST['ojn_save']) && check_admin_referer('ojn_save')) {
         update_option('ojn_fb_page_id', sanitize_text_field($_POST['ojn_fb_page_id'] ?? ''));
         update_option('ojn_fb_token', sanitize_text_field($_POST['ojn_fb_token'] ?? ''));
@@ -681,6 +699,14 @@ function ojn_admin_page() {
     wp_nonce_field('ojn_run');
     echo '<input type="hidden" name="ojn_run" value="1">';
     echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button></p>';
+    echo '</form>';
+
+    echo '<h2>&#128248; Probar redes sociales</h2>';
+    echo '<form method="post">';
+    wp_nonce_field('ojn_test');
+    echo '<input type="hidden" name="ojn_test" value="1">';
+    echo '<p><button class="button">Enviar mensaje de prueba a Facebook / Instagram / X</button></p>';
+    echo '<p><span class="description">No crea noticias; solo verifica las credenciales. El resultado aparece en el log de abajo.</span></p>';
     echo '</form>';
 
     echo '<h2>&#9881; Configuración</h2>';
