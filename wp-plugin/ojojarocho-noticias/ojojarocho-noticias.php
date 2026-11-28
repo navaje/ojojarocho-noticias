@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.1
+ * Version: 3.0.2
  * Author: ojojarocho.online
  */
 
@@ -59,8 +59,7 @@ function ojn_geo() {
     return array(
         array('key' => 'cardel', 'name' => 'Cardel'),
         array('key' => 'alto lucero', 'name' => 'Alto Lucero'),
-        array('key' => 'la
- antigua', 'name' => 'La Antigua'),
+        array('key' => 'la antigua', 'name' => 'La Antigua'),
         array('key' => 'puente nacional', 'name' => 'Puente Nacional'),
         array('key' => 'emiliano zapata', 'name' => 'Emiliano Zapata'),
         array('key' => 'el lencero', 'name' => 'El Lencero, Emiliano Zapata'),
@@ -90,8 +89,7 @@ function ojn_geo() {
         array('key' => 'puerto de veracruz', 'name' => 'Puerto de Veracruz'),
         array('key' => 'zona conurbada', 'name' => 'Zona conurbada Veracruz–Boca del Río'),
         array('key' => 'zona centro', 'name' => 'Zona centro de Veracruz'),
-        array('key
-' => 'cordoba', 'name' => 'Córdoba'),
+        array('key' => 'cordoba', 'name' => 'Córdoba'),
         array('key' => 'orizaba', 'name' => 'Orizaba'),
         array('key' => 'fortin', 'name' => 'Fortín'),
         array('key' => 'poza rica', 'name' => 'Poza Rica'),
@@ -127,8 +125,7 @@ function ojn_default_auto_types() {
     return array('vialidad', 'clima');
 }
 
-functi
-on ojn_official_keywords() {
+function ojn_official_keywords() {
     return array('proteccion civil','gobierno del estado','secretaria de seguridad publica','seguridad publica del estado','policia','vialidad','transito','c5','911','fiscalia','fge','conagua','smn');
 }
 
