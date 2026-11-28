@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.2
+ * Version: 3.0.3
  * Author: ojojarocho.online
  */
 
@@ -707,6 +707,16 @@ function ojn_estilos() {
 .ojn-img-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
 .ojn-card:hover .ojn-img-wrap img{transform:scale(1.05)}
 .ojn-body{padding:14px 16px 16px}
+.ojn-ph{height:170px;display:flex;align-items:center;justify-content:center;position:relative}
+.ojn-ph span{font-size:3.2rem;opacity:.95;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.ojn-ph::after{content:"ojojarocho.online";position:absolute;bottom:10px;right:14px;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:rgba(248,250,252,.55);font-weight:700}
+.ojn-ph-seguridad{background:linear-gradient(135deg,#7f1d1d,#450a0a)}
+.ojn-ph-vialidad{background:linear-gradient(135deg,#b45309,#451a03)}
+.ojn-ph-clima{background:linear-gradient(135deg,#1e40af,#172554)}
+.ojn-ph-general{background:linear-gradient(135deg,#0f766e,#042f2e)}
+.ojn-ph-hero{background-size:cover;background-position:center}
+.ojn-ph-hero::after{display:none}
+.ojn-card h3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:4.3rem}
 .ojn-badge{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:10px}
 .ojn-seguridad{background:#7f1d1d;color:#fecaca}
 .ojn-vialidad{background:#92400e;color:#fde68a}
@@ -721,6 +731,10 @@ function ojn_estilos() {
 .ojn-hero:hover .ojn-hero-img{transform:scale(1.04)}
 .ojn-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,rgba(15,23,42,.55) 55%,rgba(15,23,42,.96) 100%)}
 .ojn-hero-body{position:relative;padding:24px 28px;max-width:820px}
+.ojn-ph-hero-seguridad{background:linear-gradient(135deg,#7f1d1d,#450a0a)}
+.ojn-ph-hero-vialidad{background:linear-gradient(135deg,#b45309,#451a03)}
+.ojn-ph-hero-clima{background:linear-gradient(135deg,#1e40af,#172554)}
+.ojn-ph-hero-general{background:linear-gradient(135deg,#0f766e,#042f2e)}
 .ojn-hero-body h3{margin:0 0 10px;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.25;font-family:"Playfair Display",Georgia,serif;font-weight:800}
 
 .ojn-lista{list-style:none;margin:12px 0;padding:0}
@@ -823,7 +837,11 @@ add_shortcode('noticias_hoy', function ($atts) {
         }
     }
     $hero = '<a class="ojn-card ojn-hero ojn-tipo-' . esc_attr($h['tipo']) . '" href="' . esc_url($h['url']) . '">';
-    $hero .= '<div class="ojn-hero-img" style="background-image:url(' . esc_url($h['img'] ?: '') . ');background-color:#0f172a"></div>';
+    if ($h['img']) {
+        $hero .= '<div class="ojn-hero-img" style="background-image:url(' . esc_url($h['img']) . ')"></div>';
+    } else {
+        $hero .= '<div class="ojn-hero-img ojn-ph-hero ojn-ph-hero-' . esc_attr($h['tipo']) . '"></div>';
+    }
     $hero .= '<div class="ojn-hero-overlay"></div><div class="ojn-hero-body">'
         . ojn_badge($h['tipo'])
         . '<h3>' . esc_html($h['title']) . '</h3>'
@@ -839,6 +857,10 @@ add_shortcode('noticias_hoy', function ($atts) {
         $grid .= '<a class="ojn-card ojn-tipo-' . esc_attr($it['tipo']) . '" data-tipo="' . esc_attr($it['tipo']) . '" href="' . esc_url($it['url']) . '">';
         if ($it['img']) {
             $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" loading="lazy"></div>';
+        } else {
+            $emojis = ojn_tipos();
+            $e = isset($emojis[$it['tipo']]) ? $emojis[$it['tipo']]['emoji'] : '&#128240;';
+            $grid .= '<div class="ojn-ph ojn-ph-' . esc_attr($it['tipo']) . '"><span>' . $e . '</span></div>';
         }
         $grid .= '<div class="ojn-body">' . ojn_badge($it['tipo'])
             . '<h3>' . esc_html($it['title']) . '</h3>'
