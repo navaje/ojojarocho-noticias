@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.7
+ * Version: 3.0.8
  * Author: ojojarocho.online
  */
 
@@ -657,7 +657,7 @@ function ojn_admin_page() {
         }
         wp_reset_postdata();
         ojn_log('PRUEBA DE REDES: enviando mensaje de prueba...');
-        ojn_social_crosspost('&#129514;', 'Prueba', 'Veracruz', 'Publicación de prueba del bot de noticias de ojojarocho.online', home_url('/noticias-de-hoy/'), 'ojojarocho.online', $img);
+        ojn_social_crosspost('🧪', 'Prueba', 'Veracruz', 'Publicación de prueba del bot de noticias de ojojarocho.online', home_url('/noticias-de-hoy/'), 'ojojarocho.online', $img);
         echo '<div class="notice notice-success"><p><strong>Prueba enviada.</strong> Revisa el resultado de cada red en el log de abajo (Facebook / Instagram / X).</p></div>';
     }
     if (isset($_POST['ojn_save']) && check_admin_referer('ojn_save')) {
