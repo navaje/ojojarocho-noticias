@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Ojo Jarocho Noticias
- * Description: Muestra las noticias locales capturadas por el bot en ojojarocho.online. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"]. Añade schema NewsArticle y geolocalización en las entradas de la categoría "Noticias locales".
- * Version: 1.0.0
+ * Description: Muestra las noticias locales capturadas por el bot en ojojarocho.online. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"]. Añade schema NewsArticle, geolocalización y bloque de crédito a la fuente.
+ * Version: 2.0.0
  * Author: ojojarocho.online
  */
 
@@ -67,22 +67,79 @@ function ojn_estilos() {
     }
     $done = true;
     echo '<style>
-.ojn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:16px 0}
-.ojn-card{display:block;background:#0f172a;color:#e2e8f0;border-radius:14px;padding:16px;text-decoration:none;border:1px solid #1e293b;transition:transform .15s ease,border-color .15s ease}
-.ojn-card:hover{transform:translateY(-3px);border-color:#fde68a}
-.ojn-badge{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:8px}
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;600;700&display=swap");
+
+.ojn-wrap{margin:24px 0;font-family:"Inter",system-ui,sans-serif}
+.ojn-ticker{display:flex;align-items:center;gap:12px;background:#0f172a;border-radius:10px;padding:10px 14px;margin-bottom:18px;overflow:hidden}
+.ojn-ticker-label{flex:0 0 auto;background:#dc2626;color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.ojn-ticker-track{flex:1;overflow:hidden;white-space:nowrap}
+.ojn-ticker-move{display:inline-block;padding-left:100%;animation:ojn-scroll 40s linear infinite}
+.ojn-ticker-move a{color:#e2e8f0;text-decoration:none;margin-right:48px;font-size:.85rem;font-weight:600}
+.ojn-ticker-move a:hover{color:#4ade80}
+@keyframes ojn-scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+
+.ojn-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.ojn-tab{background:#0f172a;color:#e2e8f0;border:1px solid #1e293b;border-radius:999px;padding:7px 16px;font-size:.8rem;font-weight:700;cursor:pointer;transition:all .15s ease}
+.ojn-tab:hover{border-color:#4ade80;color:#4ade80}
+.ojn-tab.ojn-active{background:#166534;border-color:#166534;color:#fff}
+
+.ojn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.ojn-card{display:flex;flex-direction:column;background:#0f172a;color:#e2e8f0;border-radius:14px;overflow:hidden;text-decoration:none;border:1px solid #1e293b;border-left-width:4px;transition:transform .18s ease,box-shadow .18s ease}
+.ojn-card:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.25)}
+.ojn-tipo-seguridad{border-left-color:#dc2626}
+.ojn-tipo-vialidad{border-left-color:#f59e0b}
+.ojn-tipo-clima{border-left-color:#3b82f6}
+.ojn-tipo-general{border-left-color:#14b8a6}
+.ojn-img-wrap{height:170px;overflow:hidden;background:#1e293b}
+.ojn-img-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+.ojn-card:hover .ojn-img-wrap img{transform:scale(1.05)}
+.ojn-body{padding:14px 16px 16px}
+.ojn-badge{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:10px}
 .ojn-seguridad{background:#7f1d1d;color:#fecaca}
 .ojn-vialidad{background:#92400e;color:#fde68a}
 .ojn-clima{background:#1e3a8a;color:#bfdbfe}
 .ojn-general{background:#134e4a;color:#99f6e4}
-.ojn-card h3{margin:0 0 8px;font-size:1rem;line-height:1.35;color:#f8fafc}
-.ojn-meta{font-size:.8rem;color:#94a3b8;margin:0}
+.ojn-card h3{margin:0 0 10px;font-size:1.02rem;line-height:1.4;color:#f8fafc;font-family:"Playfair Display",Georgia,serif;font-weight:700}
+.ojn-meta{font-size:.78rem;color:#94a3b8;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.ojn-meta .ojn-hace{color:#4ade80;font-weight:600}
+
+.ojn-hero{grid-column:1/-1;position:relative;min-height:340px;display:flex;align-items:flex-end;border-radius:16px;overflow:hidden;border:1px solid #1e293b;text-decoration:none;color:#f8fafc}
+.ojn-hero-img{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease}
+.ojn-hero:hover .ojn-hero-img{transform:scale(1.04)}
+.ojn-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,rgba(15,23,42,.55) 55%,rgba(15,23,42,.96) 100%)}
+.ojn-hero-body{position:relative;padding:24px 28px;max-width:820px}
+.ojn-hero-body h3{margin:0 0 10px;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.25;font-family:"Playfair Display",Georgia,serif;font-weight:800}
+
 .ojn-lista{list-style:none;margin:12px 0;padding:0}
 .ojn-lista li{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid #e2e8f0}
 .ojn-lista a{color:inherit;text-decoration:none;font-weight:600}
 .ojn-lista a:hover{text-decoration:underline}
 .ojn-lista .ojn-meta{white-space:nowrap;font-size:.78rem}
-</style>';
+
+.ojn-fuente{background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16a34a;border-radius:10px;padding:14px 18px;margin:0 0 20px;font-size:.9rem;color:#14532d}
+.ojn-fuente a{color:#15803d;font-weight:700}
+
+@media (max-width:600px){
+    .ojn-hero{min-height:280px}
+    .ojn-hero-body{padding:18px}
+}
+</style>' . "\n" . '<script>
+document.addEventListener("DOMContentLoaded",function(){
+    var tabs=document.querySelectorAll(".ojn-tab");
+    if(!tabs.length){return;}
+    tabs.forEach(function(t){
+        t.addEventListener("click",function(){
+            tabs.forEach(function(x){x.classList.remove("ojn-active")});
+            t.classList.add("ojn-active");
+            var f=t.getAttribute("data-filtro");
+            document.querySelectorAll(".ojn-card:not(.ojn-hero)").forEach(function(c){
+                if(f==="todos"||c.getAttribute("data-tipo")===f){c.style.display="flex";}
+                else{c.style.display="none";}
+            });
+        });
+    });
+});
+</script>';
 }
 
 function ojn_query($limite) {
@@ -106,6 +163,11 @@ function ojn_badge($tipo) {
     return '<span class="ojn-badge ojn-' . esc_attr($tipo) . '">' . $emoji . ' ' . esc_html($label) . '</span>';
 }
 
+function ojn_meta_html($lugar) {
+    return '<p class="ojn-meta"><span>📍 ' . esc_html($lugar ?: 'Veracruz') . '</span>'
+        . '<span class="ojn-hace">🕒 hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></p>';
+}
+
 add_shortcode('noticias_hoy', function ($atts) {
     $atts = shortcode_atts(array('limite' => 12), $atts, 'noticias_hoy');
     ojn_estilos();
@@ -113,20 +175,61 @@ add_shortcode('noticias_hoy', function ($atts) {
     if (!$q->have_posts()) {
         return '<p>No hay noticias locales por ahora. Vuelve pronto.</p>';
     }
-    $html = '<div class="ojn-grid">';
+
+    $items = array();
     while ($q->have_posts()) {
         $q->the_post();
-        $tipo = get_post_meta(get_the_ID(), '_oj_tipo', true);
-        $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
-        $html .= '<a class="ojn-card" href="' . esc_url(get_permalink()) . '">'
-            . ojn_badge($tipo)
-            . '<h3>' . esc_html(get_the_title()) . '</h3>'
-            . '<p class="ojn-meta">📍 ' . esc_html($lugar ?: 'Veracruz')
-            . ' · 🕒 hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</p>'
-            . '</a>';
+        $items[] = array(
+            'url'     => get_permalink(),
+            'title'   => get_the_title(),
+            'tipo'    => sanitize_key(get_post_meta(get_the_ID(), '_oj_tipo', true) ?: 'general'),
+            'lugar'   => get_post_meta(get_the_ID(), '_oj_lugar', true),
+            'img'     => get_the_post_thumbnail_url(get_the_ID(), 'large'),
+        );
     }
     wp_reset_postdata();
-    return $html . '</div>';
+
+    // Ticker con los titulares
+    $ticker = '<div class="ojn-ticker"><span class="ojn-ticker-label">ÚLTIMA HORA</span><div class="ojn-ticker-track"><div class="ojn-ticker-move">';
+    foreach (array_slice($items, 0, 6) as $it) {
+        $ticker .= '<a href="' . esc_url($it['url']) . '">' . esc_html($it['title']) . '</a>';
+    }
+    $ticker .= '</div></div></div>';
+
+    // Tabs de filtro
+    $tabs = '<div class="ojn-tabs">'
+        . '<button class="ojn-tab ojn-active" data-filtro="todos">Todas</button>'
+        . '<button class="ojn-tab" data-filtro="seguridad">🚨 Seguridad</button>'
+        . '<button class="ojn-tab" data-filtro="vialidad">🚧 Alerta vial</button>'
+        . '<button class="ojn-tab" data-filtro="clima">⛈️ Clima</button>'
+        . '<button class="ojn-tab" data-filtro="general">📰 Locales</button>'
+        . '</div>';
+
+    // Hero: la noticia más reciente
+    $h = $items[0];
+    $hero = '<a class="ojn-card ojn-hero ojn-tipo-' . esc_attr($h['tipo']) . '" href="' . esc_url($h['url']) . '">';
+    $hero .= '<div class="ojn-hero-img" style="background-image:url(' . esc_url($h['img'] ?: '') . ');background-color:#0f172a"></div>';
+    $hero .= '<div class="ojn-hero-overlay"></div><div class="ojn-hero-body">'
+        . ojn_badge($h['tipo'])
+        . '<h3>' . esc_html($h['title']) . '</h3>'
+        . ojn_meta_html($h['lugar'])
+        . '</div></a>';
+
+    // Grid con el resto
+    $grid = '<div class="ojn-grid">' . $hero;
+    foreach (array_slice($items, 1) as $it) {
+        $grid .= '<a class="ojn-card ojn-tipo-' . esc_attr($it['tipo']) . '" data-tipo="' . esc_attr($it['tipo']) . '" href="' . esc_url($it['url']) . '">';
+        if ($it['img']) {
+            $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" loading="lazy"></div>';
+        }
+        $grid .= '<div class="ojn-body">' . ojn_badge($it['tipo'])
+            . '<h3>' . esc_html($it['title']) . '</h3>'
+            . ojn_meta_html($it['lugar'])
+            . '</div></a>';
+    }
+    $grid .= '</div>';
+
+    return '<div class="ojn-wrap">' . $ticker . $tabs . $grid . '</div>';
 });
 
 add_shortcode('noticias_recientes', function ($atts) {
@@ -148,6 +251,24 @@ add_shortcode('noticias_recientes', function ($atts) {
     }
     wp_reset_postdata();
     return $html . '</ul>';
+});
+
+// Crédito a la fuente al inicio de cada nota (enlace de atribución)
+add_filter('the_content', function ($content) {
+    if (!is_singular('post') || !has_category('noticias-locales')) {
+        return $content;
+    }
+    $fuente = get_post_meta(get_the_ID(), '_oj_fuente', true);
+    $url_fuente = get_post_meta(get_the_ID(), '_oj_url_fuente', true);
+    if (!$fuente) {
+        return $content;
+    }
+    $link = $url_fuente
+        ? '<a href="' . esc_url($url_fuente) . '" target="_blank" rel="nofollow noopener">' . esc_html($fuente) . '</a>'
+        : esc_html($fuente);
+    $box = '<div class="ojn-fuente">📰 Fuente: ' . $link
+        . '. Noticia original de su autor; se cita y enlaza con fines informativos.</div>';
+    return $box . $content;
 });
 
 add_action('wp_head', function () {
