@@ -205,8 +205,14 @@ add_shortcode('noticias_hoy', function ($atts) {
         . '<button class="ojn-tab" data-filtro="general">📰 Locales</button>'
         . '</div>';
 
-    // Hero: la noticia más reciente
+    // Hero: la noticia más reciente que no sea un pronóstico genérico
     $h = $items[0];
+    foreach ($items as $cand) {
+        if (stripos($cand['title'], 'pronóstico') === false && stripos($cand['title'], 'pronostico') === false) {
+            $h = $cand;
+            break;
+        }
+    }
     $hero = '<a class="ojn-card ojn-hero ojn-tipo-' . esc_attr($h['tipo']) . '" href="' . esc_url($h['url']) . '">';
     $hero .= '<div class="ojn-hero-img" style="background-image:url(' . esc_url($h['img'] ?: '') . ');background-color:#0f172a"></div>';
     $hero .= '<div class="ojn-hero-overlay"></div><div class="ojn-hero-body">'
@@ -217,7 +223,10 @@ add_shortcode('noticias_hoy', function ($atts) {
 
     // Grid con el resto
     $grid = '<div class="ojn-grid">' . $hero;
-    foreach (array_slice($items, 1) as $it) {
+    foreach ($items as $it) {
+        if ($it['url'] === $h['url']) {
+            continue;
+        }
         $grid .= '<a class="ojn-card ojn-tipo-' . esc_attr($it['tipo']) . '" data-tipo="' . esc_attr($it['tipo']) . '" href="' . esc_url($it['url']) . '">';
         if ($it['img']) {
             $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" loading="lazy"></div>';
@@ -270,6 +279,48 @@ add_filter('the_content', function ($content) {
         . '. Noticia original de su autor; se cita y enlaza con fines informativos.</div>';
     return $box . $content;
 });
+
+add_action('admin_menu', function () {
+    add_menu_page(
+        'Noticias Ojo Jarocho',
+        'Noticias',
+        'edit_posts',
+        'ojn-noticias',
+        'ojn_admin_page',
+        'dashicons-megaphone',
+        5
+    );
+});
+
+function ojn_admin_page() {
+    echo '<div class="wrap"><h1>Noticias locales</h1>';
+    echo '<p>'
+        . '<a class="button button-primary" href="' . esc_url(home_url('/noticias-de-hoy/')) . '" target="_blank">Ver página Noticias de hoy</a> '
+        . '<a class="button" href="' . esc_url(admin_url('edit.php?category_name=noticias-locales')) . '">Gestionar entradas</a> '
+        . '<a class="button" href="' . esc_url(admin_url('edit.php?post_status=pending&post_type=post')) . '">Pendientes de aprobar</a></p>';
+    $q = new WP_Query(array(
+        'post_type'      => 'post',
+        'post_status'    => array('publish', 'pending'),
+        'category_name'  => 'noticias-locales',
+        'posts_per_page' => 15,
+        'orderby'        => 'date',
+        'order'          => 'DESC',
+        'no_found_rows'  => true,
+    ));
+    echo '<table class="widefat striped"><thead><tr><th>Título</th><th>Tipo</th><th>Estado</th><th>Lugar</th><th>Acciones</th></tr></thead><tbody>';
+    while ($q->have_posts()) {
+        $q->the_post();
+        $tipo  = get_post_meta(get_the_ID(), '_oj_tipo', true) ?: 'general';
+        $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
+        $estado = get_post_status() === 'publish' ? '✅ Publicada' : '⏳ Pendiente';
+        echo '<tr><td><a href="' . esc_url(get_edit_post_link(get_the_ID())) . '">' . esc_html(get_the_title()) . '</a></td>'
+            . '<td>' . esc_html($tipo) . '</td><td>' . $estado . '</td>'
+            . '<td>' . esc_html($lugar ?: 'Veracruz') . '</td>'
+            . '<td><a href="' . esc_url(get_permalink()) . '" target="_blank">Ver</a></td></tr>';
+    }
+    wp_reset_postdata();
+    echo '</tbody></table></div>';
+}
 
 add_action('wp_head', function () {
     if (!is_single()) {
