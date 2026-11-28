@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.5
+ * Version: 3.0.6
  * Author: ojojarocho.online
  */
 
@@ -248,6 +248,21 @@ function ojn_fetch_direct($url) {
     }
     $code = (int) wp_remote_retrieve_response_code($r);
     if ($code >= 200 && $code < 300) { return wp_remote_retrieve_body($r); }
+    if ($code === 429 || $code === 403) {
+        ojn_log('HTTP ' . $code . ' (espera 5s y reintenta): ' . $url);
+        sleep(5);
+        $r2 = wp_remote_get($url, array(
+            'timeout' => 20,
+            'redirection' => 5,
+            'sslverify' => false,
+            'headers' => array(
+                'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0 ojojarocho-noticias-bot/2.0',
+                'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+            ),
+        ));
+        $code2 = (int) wp_remote_retrieve_response_code($r2);
+        if ($code2 >= 200 && $code2 < 300) { return wp_remote_retrieve_body($r2); }
+    }
     ojn_log('HTTP ' . $code . ' ' . $url . ' -> reintento con streams');
     return ojn_http_get($url);
 }
@@ -496,7 +511,17 @@ function ojn_run_bot($manual = false) {
     $fecha = current_time('d M Y · H:i');
     foreach (ojn_feeds() as $feed) {
         if ($enabled !== null && empty($enabled[$feed['name']])) { continue; }
-        $xmlstr = ojn_fetch($feed['url']);
+        $ck = 'ojn_fx_' . md5($feed['url']);
+        $xmlstr = get_transient($ck);
+        if ($xmlstr !== false && $xmlstr !== null && $xmlstr !== '') {
+            ojn_log('Feed cacheado (<25 min): ' . $feed['name']);
+        } else {
+            $xmlstr = ojn_fetch($feed['url']);
+            if ($xmlstr !== null) {
+                set_transient($ck, $xmlstr, 25 * MINUTE_IN_SECONDS);
+                usleep(1500000);
+            }
+        }
         if ($xmlstr === null) { ojn_log('Feed falló: ' . $feed['name']); continue; }
         $items = ojn_parse_feed($xmlstr);
         if (!$items) { ojn_log('Feed sin entradas: ' . $feed['name']); continue; }
