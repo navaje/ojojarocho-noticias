@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.0.4
+ * Version: 3.0.5
  * Author: ojojarocho.online
  */
 
@@ -908,7 +908,7 @@ add_shortcode('noticias_hoy', function ($atts) {
         }
         $grid .= '<a class="ojn-card ojn-tipo-' . esc_attr($it['tipo']) . '" data-tipo="' . esc_attr($it['tipo']) . '" href="' . esc_url($it['url']) . '">';
         if ($it['img']) {
-            $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" loading="lazy"></div>';
+            $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" width="600" height="340" class="skip-lazy" data-no-lazy="1" data-skip-lazy="1"></div>';
         } else {
             $emojis = ojn_tipos();
             $e = isset($emojis[$it['tipo']]) ? $emojis[$it['tipo']]['emoji'] : '&#128240;';
