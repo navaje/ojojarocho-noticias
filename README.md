@@ -33,7 +33,7 @@ docs/                 guías paso a paso de instalación y configuración
 
 Todo dentro de WordPress como plugin (sirve en HostGator aunque el shell esté bloqueado):
 
-1. Descarga el plugin listo: [ojojarocho-noticias-plugin.zip](https://github.com/navaje/ojojarocho-noticias/raw/vibe/noticias-locales-6676d1/ojojarocho-noticias-plugin.zip)
+1. Descarga el plugin listo (v3.0.8, un solo archivo, incluye cross-post a Facebook/Instagram/X opcional): [ojojarocho-noticias-plugin.zip](https://github.com/navaje/ojojarocho-noticias/raw/vibe/noticias-locales-6676d1/ojojarocho-noticias-plugin.zip)
 2. wp-admin → Plugins → Añadir nuevo → Subir plugin → instalar → **activar**
 3. wp-admin → **Noticias bot** → "Buscar noticias y publicar ahora" para probar
 4. Crea la página "Noticias de hoy" con `[noticias_hoy limite="12"]`, ponla en el menú, y `[noticias_recientes n="5"]` en la portada
