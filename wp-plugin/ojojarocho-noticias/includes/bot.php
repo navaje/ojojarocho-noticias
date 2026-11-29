@@ -151,19 +151,65 @@ function ojn_mark_seen($hash) {
     update_option('ojn_seen', $seen);
 }
 
-function ojn_wrap_text($text, $font, $size, $maxw, $draw = null) {
+function ojn_fonts() {
+    $cands = array(
+        OJN_DIR . 'assets/DejaVuSans-Bold.ttf',
+        OJN_DIR . 'assets/DejaVuSans.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
+    );
+    $bold = null; $reg = null;
+    foreach ($cands as $c) {
+        if (!file_exists($c)) { continue; }
+        if (strpos($c, 'Bold') !== false) { if (!$bold) { $bold = $c; } } else { if (!$reg) { $reg = $c; } }
+    }
+    if (!$reg) { $reg = $bold; }
+    if (!$bold) { $bold = $reg; }
+    return array($bold, $reg);
+}
+
+function ojn_draw_text($img, $txt, $x, $y, $px, $color, $bold = true) {
+    list($fb, $fr) = ojn_fonts();
+    $font = $bold ? $fb : $fr;
+    if ($font) {
+        imagettftext($img, $px, 0, $x, $y, $color, $font, $txt);
+        return;
+    }
+    $scale = max(2, (int) round($px / 13));
+    $fw = imagefontwidth(5); $fh = imagefontheight(5);
+    $tw = $fw * strlen($txt) + 6; $th = $fh + 6;
+    $capa = imagecreatetruecolor($tw, $th);
+    imagesavealpha($capa, true);
+    imagealphablending($capa, false);
+    $trans = imagecolorallocatealpha($capa, 0, 0, 0, 127);
+    imagefilledrectangle($capa, 0, 0, $tw, $th, $trans);
+    $r = ($color >> 16) & 0xFF; $g = ($color >> 8) & 0xFF; $b = $color & 0xFF;
+    $col = imagecolorallocatealpha($capa, $r, $g, $b, 0);
+    imagestring($capa, 5, 3, 3, $txt, $col);
+    imagealphablending($img, true);
+    imagecopyresampled($img, $capa, $x, $y - $px, 0, 0, $tw * $scale, $th * $scale, $tw, $th);
+    imagedestroy($capa);
+}
+
+function ojn_text_width($txt, $px, $bold = true) {
+    list($fb, $fr) = ojn_fonts();
+    $font = $bold ? $fb : $fr;
+    if ($font) {
+        $box = imagettfbbox($px, 0, $font, $txt);
+        return $box[2] - $box[0];
+    }
+    $scale = max(2, (int) round($px / 13));
+    return strlen($txt) * imagefontwidth(5) * $scale;
+}
+
+function ojn_wrap_text($text, $px, $maxw, $bold = false) {
     $words = preg_split('/\s+/u', trim($text));
     $lines = array();
     $cur = '';
     foreach ($words as $w) {
         $t = trim($cur . ' ' . $w);
-        if ($font) {
-            $box = imagettfbbox($size, 0, $font, $t);
-            $wpx = $box[2] - $box[0];
-        } else {
-            $wpx = strlen($t) * imagefontwidth(5);
-        }
-        if ($wpx <= $maxw || $cur === '') { $cur = $t; } else { $lines[] = $cur; $cur = $w; }
+        if (ojn_text_width($t, $px, $bold) <= $maxw || $cur === '') { $cur = $t; } else { $lines[] = $cur; $cur = $w; }
     }
     if ($cur !== '') { $lines[] = $cur; }
     return $lines;
@@ -193,28 +239,18 @@ function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $sit
     $yellow = imagecolorallocate($img, 253, 230, 138);
     $gray = imagecolorallocate($img, 148, 163, 184);
     imagefilledrectangle($img, 0, 0, $w, 86, $dark);
-    $font_b = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-    $font_r = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
-    $fb = file_exists($font_b) ? $font_b : null;
-    $fr = file_exists($font_r) ? $font_r : null;
-    $text = function ($txt, $x, $y, $size, $color, $bold = true) use ($img, $fb, $fr) {
-        if ($bold && $fb) { imagettftext($img, $size, 0, $x, $y, $color, $fb, $txt); }
-        elseif (!$bold && $fr) { imagettftext($img, $size, 0, $x, $y, $color, $fr, $txt); }
-        elseif ($bold) { imagestring($img, 5, $x, $y - 20, $txt, $color); }
-        else { imagestring($img, 4, $x, $y - 16, $txt, $color); }
-    };
-    $text($site, 40, 58, 30, $white, true);
     $badge = mb_strtoupper($label, 'UTF-8');
-    $text($badge, 58, 172, 34, $white, true);
-    imagefilledrectangle($img, 40, 118, 40 + 420, 190, $dark);
-    imagerectangle($img, 40, 118, 40 + 420, 190, $white);
-    $text($badge, 58, 168, 34, $yellow, true);
-    $text(mb_strtoupper((string) ($lugar ?: 'Veracruz'), 'UTF-8'), 40, 280, 52, $yellow, true);
-    $lines = array_slice(ojn_wrap_text($titulo, $fr, 30, $w - 80), 0, 4);
-    $y = 340;
-    foreach ($lines as $ln) { $text($ln, 40, $y, 30, $white, false); $y += 44; }
+    ojn_draw_text($img, $site, 40, 60, 30, $white, true);
+    $bw = ojn_text_width($badge, 36, true) + 40;
+    imagefilledrectangle($img, 40, 112, 40 + $bw, 196, $dark);
+    imagerectangle($img, 40, 112, 40 + $bw, 196, $white);
+    ojn_draw_text($img, $badge, 62, 178, 36, $yellow, true);
+    ojn_draw_text($img, mb_strtoupper((string) ($lugar ?: 'Veracruz'), 'UTF-8'), 40, 286, 56, $yellow, true);
+    $lines = array_slice(ojn_wrap_text($titulo, 32, $w - 80, false), 0, 4);
+    $y = 352;
+    foreach ($lines as $ln) { ojn_draw_text($img, $ln, 40, $y, 32, $white, false); $y += 48; }
     imagefilledrectangle($img, 0, $h - 70, $w, $h, $dark);
-    $text('📅 ' . $fecha . '   ·   Fuente: ' . $fuente . ' · noticia en desarrollo', 40, $h - 30, 22, $gray, false);
+    ojn_draw_text($img, 'Fuente: ' . $fuente . ' · ' . $fecha . ' · noticia en desarrollo', 40, $h - 28, 22, $gray, false);
     ob_start();
     imagepng($img);
     $bin = ob_get_clean();
@@ -268,7 +304,13 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
         'timeout' => 30,
         'body' => array('message' => $msg, 'link' => $post_url, 'access_token' => $tok),
     ));
-    if (is_wp_error($r)) { ojn_log('Error FB: ' . $r->get_error_message()); } else { ojn_log('Publicado en Facebook: ' . $post_url); }
+    if (is_wp_error($r)) {
+        ojn_log('Error FB: ' . $r->get_error_message());
+    } else {
+        $code = (int) wp_remote_retrieve_response_code($r);
+        if ($code >= 200 && $code < 300) { ojn_log('Publicado en Facebook: ' . $post_url); }
+        else { ojn_log('Error FB HTTP ' . $code . ': ' . substr(wp_remote_retrieve_body($r), 0, 300)); }
+    }
     if ($ig && $image_url) {
         $r1 = wp_remote_post('https://graph.facebook.com/v21.0/' . $ig . '/media', array(
             'timeout' => 30,
@@ -289,7 +331,8 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
             ));
             if (is_wp_error($r2)) { ojn_log('Error IG publish: ' . $r2->get_error_message()); } else { ojn_log('Publicado en Instagram: ' . $post_url); }
         } else {
-            ojn_log('Error IG media: ' . wp_remote_retrieve_body($r1));
+            $code1 = (int) wp_remote_retrieve_response_code($r1);
+            ojn_log('Error IG media HTTP ' . $code1 . ': ' . substr(wp_remote_retrieve_body($r1), 0, 300));
         }
     }
 }
