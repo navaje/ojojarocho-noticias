@@ -58,11 +58,12 @@ function ojn_feeds() {
         array('name' => 'Google News: costa sur', 'url' => 'https://news.google.com/rss/search?q=Alvarado%20Veracruz%20OR%20Lerdo%20de%20Tejada%20OR%20Tlalixcoyan%20OR%20Ignacio%20de%20la%20Llave' . $gn),
         array('name' => 'Google News: carreteras norte', 'url' => 'https://news.google.com/rss/search?q=carretera%20federal%20180%20OR%20carretera%20185%20OR%20carretera%20200%20accidente%20OR%20cierre%20OR%20bloqueo%20Veracruz' . $gn),
         array('name' => 'Bing News: Cardel', 'url' => 'https://www.bing.com/news/search?q=Cardel+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
-        array('name' => 'Bing News: alrededores Cardel', 'url' => 'https://www.bing.com/news/search?q=Alto+Lucero+OR+La+Antigua+OR+Puente+Nacional+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
-        array('name' => 'Bing News: carretera Xalapa-Veracruz', 'url' => 'https://www.bing.com/news/search?q=carretera+Xalapa+Veracruz+accidente+OR+cierre+OR+bloqueo&format=rss&hl=es-MX&gl=MX&cc=MX'),
-        array('name' => 'Bing News: nota roja zona', 'url' => 'https://www.bing.com/news/search?q=homicidio+OR+balacera+Xalapa+OR+Veracruz+OR+Cardel&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: Alto Lucero', 'url' => 'https://www.bing.com/news/search?q=%22Alto+Lucero%22+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: Puente Nacional', 'url' => 'https://www.bing.com/news/search?q=%22Puente+Nacional%22+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: carretera Xalapa-Veracruz', 'url' => 'https://www.bing.com/news/search?q=carretera+Xalapa+Veracruz+accidente&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: nota roja zona', 'url' => 'https://www.bing.com/news/search?q=homicidio+Veracruz+Xalapa&format=rss&hl=es-MX&gl=MX&cc=MX'),
         array('name' => 'Bing News: Xalapa', 'url' => 'https://www.bing.com/news/search?q=Xalapa+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
-        array('name' => 'Bing News: Veracruz puerto', 'url' => 'https://www.bing.com/news/search?q=Veracruz+puerto+OR+Boca+del+R%C3%ADo&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: Veracruz puerto', 'url' => 'https://www.bing.com/news/search?q=Veracruz+puerto+Boca+del+R%C3%ADo&format=rss&hl=es-MX&gl=MX&cc=MX'),
     );
 }
 
