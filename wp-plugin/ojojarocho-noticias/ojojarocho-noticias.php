@@ -2,7 +2,9 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.12.0
+ * Version: 3.12.2
+ * Requires at least: 5.5
+ * Requires PHP: 7.4
  * Author: ojojarocho.online
  */
 
@@ -19,7 +21,6 @@ register_activation_hook(__FILE__, function () {
     if (!wp_next_scheduled('ojn_fetch_news')) {
         wp_schedule_event(time() + 60, 'ojn_30min', 'ojn_fetch_news');
     }
-    if (get_option('ojn_seen') === false) { update_option('ojn_seen', array()); }
     if (get_option('ojn_auto_types') === false) { update_option('ojn_auto_types', ojn_default_auto_types()); }
     ojn_ensure_category();
 });
@@ -43,7 +44,8 @@ add_action('init', function () {
 function ojn_feeds() {
     $gn = '?hl=es-419&gl=MX&ceid=MX:es-419';
     return array(
-        array('name' => 'Palabras Claras (Veracruz)', 'url' => 'https://palabrasclaras.mx/feed/'),
+        array('name' => 'Palabras Claras (Veracruz)', 'url' => 'https://palabrasclaras.mx/feed/', 'publisher' => 'Palabras Claras'),
+        array('name' => 'AVC Noticias (RSS directo)', 'url' => 'https://avcnoticias.com.mx/feed/', 'publisher' => 'AVC Noticias'),
         array('name' => 'Google News: Cardel', 'url' => 'https://news.google.com/rss/search?q=Cardel%20Veracruz&hl=es-419&gl=MX&ceid=MX:es-419'),
         array('name' => 'Google News: alrededores Cardel', 'url' => 'https://news.google.com/rss/search?q=Alto%20Lucero%20Veracruz%20OR%20La%20Antigua%20Veracruz%20OR%20Puente%20Nacional%20Veracruz%20OR%20Emiliano%20Zapata%20Veracruz' . $gn),
         array('name' => 'Google News: Xalapa', 'url' => 'https://news.google.com/rss/search?q=Xalapa%20Veracruz' . $gn),
@@ -178,34 +180,71 @@ function ojn_normalize($s) {
 
 function ojn_utf8($text) {
     $text = (string) $text;
-    if (!function_exists('mb_check_encoding')) { return $text; }
     if (!mb_check_encoding($text, 'UTF-8')) {
         $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
     }
     // Repair common UTF-8 bytes that arrived as printable Windows-1252 characters.
-    $continuation = '[\x{0080}-\x{00BF}\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178]';
-    return preg_replace_callback('/[\u00c3\u00c2]' . $continuation . '|\u00e2[\u20ac\u201a]' . $continuation . '/u', function ($match) {
+    $continuation = '[\x{0080}-\x{00BF}€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]';
+    return preg_replace_callback('/[ÃÂ]' . $continuation . '|â[€‚]' . $continuation . '/u', function ($match) {
         $bytes = mb_convert_encoding($match[0], 'Windows-1252', 'UTF-8');
         return mb_check_encoding($bytes, 'UTF-8') ? $bytes : $match[0];
     }, $text);
 }
 
 function ojn_clean_html($html) {
-    $html = ojn_utf8((string) $html);
-    $html = preg_replace('#<(script|style|noscript|iframe|svg)\b[^>]*>.*?</\1>#is', ' ', $html);
-    $html = preg_replace('#<!--.*?-->#s', ' ', $html);
-    return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+    $text = ojn_utf8($html);
+    // A feed can escape the markup inside a CDATA section.
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = preg_replace('~<(script|style|noscript|iframe|svg|template)\b[^>]*>.*?(?:</\1\s*>|$)~is', ' ', $text);
+    $text = preg_replace('~<!--.*?(?:-->|$)|</?[a-z][^>]*>~is', ' ', $text);
+    $text = trim(preg_replace('/\s+/u', ' ', ojn_utf8($text)));
+    if (preg_match('/^(?:window\.|document\.|var\s+|(?:gtag|dataLayer\.push)\s*\()/i', $text)) { return ''; }
+    return $text;
 }
 
 function ojn_resumen($html, $max = 600) {
-    $t = ojn_clean_html($html);
-    if (mb_strlen($t, 'UTF-8') <= $max) { return $t; }
-    $cut = mb_substr($t, 0, $max, 'UTF-8');
-    $pos = mb_strrpos($cut, '. ');
-    if ($pos !== false && $pos > 120) { return mb_substr($t, 0, $pos + 1, 'UTF-8'); }
-    $pos = mb_strrpos($cut, ' ');
-    if ($pos !== false) { $cut = mb_substr($cut, 0, $pos, 'UTF-8'); }
+    $text = ojn_clean_html($html);
+    if (mb_strlen($text, 'UTF-8') <= $max) { return $text; }
+    $cut = mb_substr($text, 0, $max, 'UTF-8');
+    $end = mb_strrpos($cut, '. ', 0, 'UTF-8');
+    if ($end !== false && $end >= $max * 0.65) { return mb_substr($cut, 0, $end + 1, 'UTF-8'); }
+    $cut = mb_substr($cut, 0, $max - 1, 'UTF-8');
+    $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+    if ($space !== false && $space >= $max * 0.65) { $cut = mb_substr($cut, 0, $space, 'UTF-8'); }
     return rtrim($cut, " ,;:") . '…';
+}
+
+function ojn_imported_lead_pattern() {
+    // Older imports begin with the map pin and then an optional summary paragraph.
+    return '~\A(\s*<p><strong>📍[^<]*</strong></p>)(\s*<p>(.*?)</p>)?~s';
+}
+
+function ojn_post_summary($post, $max) {
+    if (!$post || !function_exists('mb_check_encoding')) { return ''; }
+    $editorial = ojn_resumen($post->post_excerpt ?? '', $max);
+    if ($editorial !== '') { return $editorial; }
+    if (!get_post_meta($post->ID, '_oj_url_fuente', true)) { return ''; }
+    if (preg_match(ojn_imported_lead_pattern(), $post->post_content ?? '', $parts) && !empty($parts[3])) {
+        $lead = ojn_resumen($parts[3], $max);
+        if ($lead !== '' && !preg_match('/^(?:Fuente:|✅ Fuente oficial|Noticia en desarrollo)/u', $lead)) {
+            return $lead;
+        }
+    }
+    return ojn_resumen(get_post_meta($post->ID, '_oj_resumen', true), $max);
+}
+
+function ojn_apply_editorial_lead($content, $post) {
+    if (!$post || !function_exists('mb_check_encoding')) { return $content; }
+    $lead = ojn_resumen($post->post_excerpt ?? '', 760);
+    if ($lead === '') { return $content; }
+    return preg_replace_callback(ojn_imported_lead_pattern(), function ($parts) use ($lead) {
+        $existing = ojn_clean_html($parts[3] ?? '');
+        $insert = $parts[1] . "\n" . '<p class="ojn-editorial-lead">' . esc_html($lead) . '</p>';
+        if (preg_match('/^(?:Fuente:|✅ Fuente oficial|Noticia en desarrollo)/u', $existing)) {
+            $insert .= $parts[2];
+        }
+        return $insert;
+    }, $content, 1);
 }
 
 function ojn_match($text, $key) {
@@ -250,64 +289,29 @@ function ojn_is_official($source_name) {
     return false;
 }
 
-function ojn_http_get($url) {
-    $ua = 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0 ojojarocho-noticias-bot/2.0';
-    $ctx = stream_context_create(array('http' => array(
-        'timeout' => 20,
-        'follow_location' => 1,
-        'max_redirects' => 5,
-        'header' => "User-Agent: $ua\r\nAccept: application/rss+xml, application/atom+xml, application/xml, text/xml, */*\r\n",
-    ), 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false)));
-    $body = @file_get_contents($url, false, $ctx);
-    if ($body === false) {
-        $e = error_get_last();
-        ojn_log('streams err [' . ($e ? $e['message'] : 'desconocido') . '] ' . $url);
+function ojn_fetch($url, $max_bytes = 2097152, $accept = '*/*', $timeout = 8) {
+    $response = wp_safe_remote_get($url, array(
+        'timeout' => $timeout,
+        'redirection' => 4,
+        'limit_response_size' => $max_bytes,
+        'headers' => array('Accept' => $accept),
+        'user-agent' => 'Mozilla/5.0 (compatible; OjoJarochoNoticias/3.12; +https://ojojarocho.online/)',
+    ));
+    if (is_wp_error($response)) {
+        ojn_log('HTTP: ' . $response->get_error_message() . ' · ' . $url);
         return null;
     }
-    return $body;
-}
-
-function ojn_fetch_direct($url) {
-    $r = wp_remote_get($url, array(
-        'timeout' => 20,
-        'redirection' => 5,
-        'sslverify' => false,
-        'headers' => array(
-            'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0 ojojarocho-noticias-bot/2.0',
-            'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
-        ),
-    ));
-    if (is_wp_error($r)) {
-        ojn_log('HTTP err [' . $r->get_error_message() . '] ' . $url);
-        return ojn_http_get($url);
+    $code = (int) wp_remote_retrieve_response_code($response);
+    if ($code < 200 || $code >= 300) {
+        ojn_log('HTTP ' . $code . ' · ' . $url);
+        return null;
     }
-    $code = (int) wp_remote_retrieve_response_code($r);
-    if ($code >= 200 && $code < 300) { return wp_remote_retrieve_body($r); }
-    if ($code === 429 || $code === 403) {
-        ojn_log('HTTP ' . $code . ' (espera 5s y reintenta): ' . $url);
-        sleep(5);
-        $r2 = wp_remote_get($url, array(
-            'timeout' => 20,
-            'redirection' => 5,
-            'sslverify' => false,
-            'headers' => array(
-                'User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0 ojojarocho-noticias-bot/2.0',
-                'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
-            ),
-        ));
-        $code2 = (int) wp_remote_retrieve_response_code($r2);
-        if ($code2 >= 200 && $code2 < 300) { return wp_remote_retrieve_body($r2); }
-    }
-    ojn_log('HTTP ' . $code . ' ' . $url . ' -> reintento con streams');
-    return ojn_http_get($url);
-}
-
-function ojn_fetch($url) {
-    return ojn_fetch_direct($url);
+    return wp_remote_retrieve_body($response);
 }
 
 function ojn_parse_feed($xmlstr) {
-    $xml = @simplexml_load_string($xmlstr, 'SimpleXMLElement', LIBXML_NOCDATA);
+    if (!function_exists('simplexml_load_string') || stripos($xmlstr, '<!DOCTYPE') !== false) { return array(); }
+    $xml = @simplexml_load_string($xmlstr, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
     if (!$xml) { return array(); }
     $items = array();
     if (isset($xml->channel)) {
@@ -335,57 +339,142 @@ function ojn_parse_feed($xmlstr) {
                     }
                 }
             }
+            $source = trim((string) $it->source);
+            foreach ($it->getNamespaces(true) as $namespace) {
+                $extra = $it->children($namespace);
+                if (!$source && isset($extra->Source)) { $source = trim((string) $extra->Source); }
+            }
             if ($title && $link) {
-                $items[] = array('title' => $title, 'url' => $link, 'body' => $body, 'published' => (string) $it->pubDate, 'source' => (string) $it->source, 'img' => $img);
+                $items[] = array(
+                    'title' => $title, 'url' => $link, 'body' => $body,
+                    'published' => (string) ($it->pubDate ?: $it->children('http://purl.org/dc/elements/1.1/')->date),
+                    'source' => $source, 'img' => $img,
+                );
             }
         }
     } else {
-        foreach ($xml->entry as $it) {
+        $atom = $xml->children('http://www.w3.org/2005/Atom');
+        foreach ($atom->entry as $it) {
             $title = ojn_clean_html((string) $it->title);
             $link = '';
             foreach ($it->link as $l) {
-                $rel = (string) $l['rel'];
-                if ($rel === 'alternate' || $rel === '') { $link = (string) $l['href']; break; }
+                $attributes = $l->attributes();
+                $rel = (string) $attributes['rel'];
+                if ($rel === 'alternate' || $rel === '') { $link = (string) $attributes['href']; break; }
             }
             if (!$link) { $link = trim((string) $it->id); }
             $body = (string) $it->content;
             if (!$body) { $body = (string) $it->summary; }
             if ($title && $link) {
-                $items[] = array('title' => $title, 'url' => $link, 'body' => $body, 'published' => (string) $it->published);
+                $items[] = array('title' => $title, 'url' => $link, 'body' => $body, 'published' => (string) ($it->published ?: $it->updated));
             }
         }
     }
     return array_slice($items, 0, 25);
 }
 
-function ojn_seen_has($hash) {
-    $seen = get_option('ojn_seen', array());
-    return in_array($hash, $seen, true);
+function ojn_article_url($url) {
+    $url = esc_url_raw(html_entity_decode(trim($url), ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('http', 'https'));
+    $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+    if (in_array($host, array('www.bing.com', 'bing.com'), true) && strtolower((string) wp_parse_url($url, PHP_URL_PATH)) === '/news/apiclick.aspx') {
+        parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
+        if (isset($query['url']) && is_string($query['url'])) {
+            $target = esc_url_raw($query['url'], array('http', 'https'));
+            if (wp_parse_url($target, PHP_URL_HOST)) { return $target; }
+        }
+    }
+    return $host ? $url : '';
 }
 
-function ojn_mark_seen($hash) {
-    $seen = get_option('ojn_seen', array());
-    $seen[] = $hash;
-    if (count($seen) > 1000) { $seen = array_slice($seen, -1000); }
-    update_option('ojn_seen', $seen);
+function ojn_article_key($url) {
+    $url = ojn_article_url($url);
+    $parts = wp_parse_url($url);
+    if (empty($parts['host'])) { return ''; }
+    $host = preg_replace('/^www\./i', '', strtolower($parts['host']));
+    $port = isset($parts['port']) && !in_array($parts['port'], array(80, 443), true) ? ':' . $parts['port'] : '';
+    $path = rtrim($parts['path'] ?? '', '/') ?: '/';
+    $query = array_filter(explode('&', $parts['query'] ?? ''), function ($entry) {
+        return $entry !== '' && !preg_match('/^(?:utm_[^=]+|fbclid|gclid|msclkid|mc_cid|mc_eid)(?:=|$)/i', $entry);
+    });
+    sort($query, SORT_STRING);
+    return hash('sha256', $host . $port . $path . ($query ? '?' . implode('&', $query) : ''));
+}
+
+function ojn_publisher($source, $url, $feed_name) {
+    $source = ojn_clean_html($source);
+    if ($source !== '' && !preg_match('/^(?:Google|Bing) News:/i', $source)) { return $source; }
+    $host = preg_replace('/^www\./i', '', strtolower((string) wp_parse_url($url, PHP_URL_HOST)));
+    return array(
+        'imagendeveracruz.mx' => 'Imagen de Veracruz',
+        'imagendelgolfo.mx' => 'Imagen del Golfo',
+        'avcnoticias.com.mx' => 'AVC Noticias',
+        'palabrasclaras.mx' => 'Palabras Claras',
+    )[$host] ?? ($host && !in_array($host, array('news.google.com', 'bing.com'), true) ? $host : $feed_name);
+}
+
+function ojn_title_key($title, $source) {
+    $title = ojn_normalize(ojn_clean_html($title));
+    $source = ojn_normalize(ojn_clean_html($source));
+    if ($source !== '') {
+        $title = preg_replace('/\s+[-–—|]\s+' . preg_quote($source, '/') . '$/u', '', $title);
+    }
+    return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $title));
+}
+
+function ojn_recent_articles($cat_id) {
+    $posts = get_posts(array(
+        'post_type' => 'post',
+        'post_status' => array('publish', 'pending', 'draft', 'private', 'future', 'trash'),
+        'category' => $cat_id,
+        'numberposts' => -1,
+        'date_query' => array(array('after' => '14 days ago')),
+        'orderby' => 'date',
+        'order' => 'DESC',
+        'meta_key' => '_oj_url_fuente',
+        'update_post_term_cache' => false,
+    ));
+    $known = array('url' => array(), 'title' => array());
+    foreach ($posts as $post) {
+        $url = get_post_meta($post->ID, '_oj_url_fuente', true);
+        $source = get_post_meta($post->ID, '_oj_fuente', true);
+        $url_key = ojn_article_key($url);
+        $title_key = ojn_title_key($post->post_title, ojn_publisher($source, ojn_article_url($url), $source));
+        if ($url_key) { $known['url'][$url_key] = true; }
+        if ($title_key && !isset($known['title'][$title_key])) {
+            // Pending posts may have no post_date_gmt until editorial approval.
+            $date = get_post_datetime($post);
+            if ($date) { $known['title'][$title_key] = $date->getTimestamp(); }
+        }
+    }
+    return $known;
 }
 
 function ojn_fonts() {
-    $cands = array(
-        plugin_dir_path(__FILE__) . 'assets/DejaVuSans-Bold.ttf',
-        plugin_dir_path(__FILE__) . 'assets/DejaVuSans.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-        '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
+    static $fonts;
+    if (isset($fonts)) { return $fonts; }
+    $fonts = array(null, null);
+    if (!function_exists('imagettftext') || !function_exists('imagettfbbox')) { return $fonts; }
+    $dirs = array(
+        WP_CONTENT_DIR . '/ojn-fonts/',
+        plugin_dir_path(__FILE__) . 'assets/',
+        '/usr/share/fonts/truetype/liberation2/',
+        '/usr/share/fonts/truetype/liberation/',
+        '/usr/share/fonts/truetype/dejavu/',
+        '/usr/share/fonts/TTF/',
     );
-    $bold = null; $reg = null;
-    foreach ($cands as $c) {
-        if (!file_exists($c)) { continue; }
-        if (strpos($c, 'Bold') !== false) { if (!$bold) { $bold = $c; } } else { if (!$reg) { $reg = $c; } }
+    $usable = function ($path) {
+        return is_readable($path) && @imagettfbbox(18, 0, $path, 'México, ñ, ¿Qué?') !== false;
+    };
+    foreach ($dirs as $dir) {
+        foreach (array('LiberationSans', 'DejaVuSans') as $family) {
+            $regular = $dir . $family . ($family === 'LiberationSans' ? '-Regular.ttf' : '.ttf');
+            $bold = $dir . $family . '-Bold.ttf';
+            $regular = $usable($regular) ? $regular : null;
+            $bold = $usable($bold) ? $bold : null;
+            if ($regular || $bold) { return $fonts = array($bold ?: $regular, $regular ?: $bold); }
+        }
     }
-    if (!$reg) { $reg = $bold; }
-    if (!$bold) { $bold = $reg; }
-    return array($bold, $reg);
+    return $fonts;
 }
 
 function ojn_draw_text($img, $txt, $x, $y, $px, $color, $bold = true) {
@@ -395,20 +484,6 @@ function ojn_draw_text($img, $txt, $x, $y, $px, $color, $bold = true) {
         imagettftext($img, $px, 0, $x, $y, $color, $font, $txt);
         return;
     }
-    $scale = max(2, (int) round($px / 13));
-    $fw = imagefontwidth(5); $fh = imagefontheight(5);
-    $tw = $fw * strlen($txt) + 6; $th = $fh + 6;
-    $capa = imagecreatetruecolor($tw, $th);
-    imagesavealpha($capa, true);
-    imagealphablending($capa, false);
-    $trans = imagecolorallocatealpha($capa, 0, 0, 0, 127);
-    imagefilledrectangle($capa, 0, 0, $tw, $th, $trans);
-    $r = ($color >> 16) & 0xFF; $g = ($color >> 8) & 0xFF; $b = $color & 0xFF;
-    $col = imagecolorallocatealpha($capa, $r, $g, $b, 0);
-    imagestring($capa, 5, 3, 3, $txt, $col);
-    imagealphablending($img, true);
-    imagecopyresampled($img, $capa, $x, $y - $px, 0, 0, $tw * $scale, $th * $scale, $tw, $th);
-    imagedestroy($capa);
 }
 
 function ojn_text_width($txt, $px, $bold = true) {
@@ -416,10 +491,9 @@ function ojn_text_width($txt, $px, $bold = true) {
     $font = $bold ? $fb : $fr;
     if ($font) {
         $box = imagettfbbox($px, 0, $font, $txt);
-        return $box[2] - $box[0];
+        return $box ? $box[2] - $box[0] : 0;
     }
-    $scale = max(2, (int) round($px / 13));
-    return strlen($txt) * imagefontwidth(5) * $scale;
+    return 0;
 }
 
 function ojn_wrap_text($text, $px, $maxw, $bold = false) {
@@ -435,7 +509,7 @@ function ojn_wrap_text($text, $px, $maxw, $bold = false) {
 }
 
 function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $site, $resumen = '') {
-    if (!function_exists('imagecreatetruecolor')) { return null; }
+    if (!function_exists('imagecreatetruecolor') || !ojn_fonts()[0]) { return null; }
     $w = 1200; $h = 630;
     $colors = array(
         'seguridad' => array(array(127,29,29), array(69,10,10)),
@@ -469,11 +543,11 @@ function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $sit
     $y = 272;
     foreach ($lines as $ln) { ojn_draw_text($img, $ln, 40, $y, 30, $white, false); $y += 42; }
     if ($resumen !== '') {
-        $rlines = array_slice(ojn_wrap_text($resumen, 22, $w - 80, false), 0, 2);
+        $rlines = array_slice(ojn_wrap_text($resumen, 22, $w - 80, false), 0, 4);
         foreach ($rlines as $rl) { ojn_draw_text($img, $rl, 40, $y + 4, 22, $gray, false); $y += 30; }
     }
     imagefilledrectangle($img, 0, $h - 54, $w, $h, $dark);
-    ojn_draw_text($img, 'Fuente: ' . $fuente . ' · ' . $fecha . ' · noticia en desarrollo', 40, $h - 22, 20, $gray, false);
+    ojn_draw_text($img, 'Fuente: ' . $fuente . ($fecha !== '' ? ' · ' . $fecha : '') . ' · noticia en desarrollo', 40, $h - 22, 20, $gray, false);
     ob_start();
     imagepng($img);
     $bin = ob_get_clean();
@@ -504,12 +578,15 @@ function ojn_sideload_image($img_url, $titulo) {
     if (!$img_url || !preg_match('#^https?://#i', $img_url)) { return null; }
     $ext = strtolower(pathinfo((string) wp_parse_url($img_url, PHP_URL_PATH), PATHINFO_EXTENSION));
     if (!in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp'), true)) { return null; }
-    $bin = ojn_fetch($img_url);
+    $bin = ojn_fetch($img_url, 5 * 1024 * 1024);
     if (!$bin || strlen($bin) < 500) { ojn_log('Img fuente vacia o invalida: ' . $img_url); return null; }
+    $info = @getimagesizefromstring($bin);
+    $expected_mime = 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext);
+    if (!$info || $info['mime'] !== $expected_mime || $info[0] * $info[1] > 24000000) { return null; }
     $up = wp_upload_bits('ojn-img-' . time() . '.' . $ext, null, $bin);
     if (!empty($up['error'])) { return null; }
     $att_id = wp_insert_attachment(array(
-        'post_mime_type' => 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext),
+        'post_mime_type' => $expected_mime,
         'post_title' => sanitize_text_field($titulo),
         'post_content' => '',
         'post_status' => 'inherit',
@@ -533,122 +610,67 @@ function ojn_ensure_category() {
 function ojn_build_content($lugar, $resumen, $fuente, $url_fuente, $oficial, $emoji) {
     $oficial_html = $oficial ? '<p><strong>✅ Fuente oficial</strong></p>' : '';
     return '<p><strong>📍 ' . esc_html($lugar) . '</strong></p>'
-        . '<p>' . esc_html($resumen) . '</p>'
+        . ($resumen !== '' ? '<p>' . esc_html($resumen) . '</p>' : '')
         . $oficial_html
         . '<p>Fuente: <a href="' . esc_url($url_fuente) . '" target="_blank" rel="noopener nofollow">' . esc_html($fuente) . '</a></p>'
         . '<p><em>Noticia en desarrollo. Esta entrada se actualiza con la información verificada. ' . $emoji . '</em></p>';
 }
 
-function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuente, $image_url, $resumen = '') {
-    $page = get_option('ojn_fb_page_id', '');
-    $tok = get_option('ojn_fb_token', '');
-    $ig = get_option('ojn_ig_id', '');
-    $hashtags = get_option('ojn_hashtags', '#Cardel #Veracruz #Xalapa #NoticiasLocales');
-    $res_corto = $resumen !== '' ? ojn_resumen($resumen, 300) : '';
-    $msg = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . ($res_corto !== '' ? "\n\n" . $res_corto : '') . "\n\n🔗 Leer en ojojarocho.online: " . $post_url . "\n\nFuente: " . $fuente . "\n" . $hashtags;
-    $msg_ig = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . ($res_corto !== '' ? "\n\n" . $res_corto : '') . "\n\n🔗 Link en la bio → ojojarocho.online/noticias-de-hoy\n\nFuente: " . $fuente . "\n" . $hashtags;
-    ojn_x_post($msg);
-    if (!$page || !$tok) { ojn_log('Facebook deshabilitado (faltan FB_PAGE_ID / token)'); return; }
-    if ($image_url) {
-        $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/photos', array(
-            'timeout' => 40,
-            'body' => array('url' => $image_url, 'caption' => $msg, 'access_token' => $tok),
-        ));
-    } else {
-        $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/feed', array(
-            'timeout' => 30,
-            'body' => array('message' => $msg, 'link' => $post_url, 'access_token' => $tok),
-        ));
-    }
-    if (is_wp_error($r)) {
-        ojn_log('Error FB: ' . $r->get_error_message());
-    } else {
-        $code = (int) wp_remote_retrieve_response_code($r);
-        if ($code >= 200 && $code < 300) { ojn_log('Publicado en Facebook: ' . $post_url); }
-        else { ojn_log('Error FB HTTP ' . $code . ': ' . substr(wp_remote_retrieve_body($r), 0, 300)); }
-    }
-    if ($ig && $image_url) {
-        $r1 = wp_remote_post('https://graph.facebook.com/v21.0/' . $ig . '/media', array(
-            'timeout' => 30,
-            'body' => array('image_url' => $image_url, 'caption' => $msg_ig, 'access_token' => $tok),
-        ));
-        $j1 = json_decode(wp_remote_retrieve_body($r1), true);
-        if (!empty($j1['id'])) {
-            $cid = $j1['id'];
-            for ($i = 0; $i < 10; $i++) {
-                $c = wp_remote_get('https://graph.facebook.com/v21.0/' . $cid . '?fields=status_code&access_token=' . $tok, array('timeout' => 20));
-                $cj = json_decode(wp_remote_retrieve_body($c), true);
-                if (isset($cj['status_code']) && $cj['status_code'] === 'FINISHED') { break; }
-                sleep(3);
-            }
-            $r2 = wp_remote_post('https://graph.facebook.com/v21.0/' . $ig . '/media_publish', array(
-                'timeout' => 30,
-                'body' => array('creation_id' => $cid, 'access_token' => $tok),
-            ));
-            if (is_wp_error($r2)) {
-                ojn_log('Error IG publish: ' . $r2->get_error_message());
-            } else {
-                $code2 = (int) wp_remote_retrieve_response_code($r2);
-                if ($code2 >= 200 && $code2 < 300) { ojn_log('Publicado en Instagram: ' . $post_url); }
-                else { ojn_log('Error IG publish HTTP ' . $code2 . ': ' . substr(wp_remote_retrieve_body($r2), 0, 300)); }
-            }
-        } else {
-            $code1 = (int) wp_remote_retrieve_response_code($r1);
-            ojn_log('Error IG media HTTP ' . $code1 . ': ' . substr(wp_remote_retrieve_body($r1), 0, 300));
+require_once __DIR__ . '/social.php';
+
+function ojn_source_description($url) {
+    if (!class_exists('DOMDocument')) { return ''; }
+    $html = ojn_fetch($url, 384 * 1024, 'text/html', 4);
+    if (!$html) { return ''; }
+    $doc = new DOMDocument();
+    if (!@$doc->loadHTML('<?xml encoding="UTF-8">' . ojn_utf8($html), LIBXML_NONET)) { return ''; }
+    $best = '';
+    foreach ($doc->getElementsByTagName('meta') as $meta) {
+        if (in_array(strtolower($meta->getAttribute('name')), array('description', 'twitter:description'), true)
+            || strtolower($meta->getAttribute('property')) === 'og:description') {
+            $description = ojn_resumen($meta->getAttribute('content'));
+            if (mb_strlen($description, 'UTF-8') > mb_strlen($best, 'UTF-8')) { $best = $description; }
         }
     }
-}
-
-function ojn_fetch_page($url) {
-    $r = wp_remote_get($url, array(
-        'timeout' => 10,
-        'redirection' => 5,
-        'sslverify' => false,
-        'headers' => array('User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'),
-    ));
-    if (is_wp_error($r)) { return null; }
-    $code = (int) wp_remote_retrieve_response_code($r);
-    if ($code < 200 || $code >= 400) { return null; }
-    return wp_remote_retrieve_body($r);
-}
-
-function ojn_article_url($url) {
-    $url = esc_url_raw(html_entity_decode(trim($url), ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('http', 'https'));
-    $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
-    // Bing News envuelve el enlace original en /news/apiclick.aspx?url=...
-    if (in_array($host, array('www.bing.com', 'bing.com'), true) && strtolower((string) wp_parse_url($url, PHP_URL_PATH)) === '/news/apiclick.aspx') {
-        parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
-        if (isset($query['url']) && is_string($query['url'])) {
-            $target = esc_url_raw($query['url'], array('http', 'https'));
-            if (wp_parse_url($target, PHP_URL_HOST)) { return $target; }
-        }
-    }
-    return $host ? $url : '';
-}
-
-function ojn_publisher($source, $url, $feed_name) {
-    $source = ojn_clean_html($source);
-    if ($source !== '' && !preg_match('/^(?:Google|Bing) News:/i', $source)) { return $source; }
-    $host = preg_replace('/^www\./i', '', strtolower((string) wp_parse_url($url, PHP_URL_HOST)));
-    $map = array(
-        'imagendeveracruz.mx' => 'Imagen de Veracruz',
-        'imagendelgolfo.mx' => 'Imagen del Golfo',
-        'avcnoticias.com.mx' => 'AVC Noticias',
-        'palabrasclaras.mx' => 'Palabras Claras',
-    );
-    if (isset($map[$host])) { return $map[$host]; }
-    return ($host && !in_array($host, array('news.google.com', 'bing.com', 'www.bing.com'), true)) ? $host : $feed_name;
+    return $best;
 }
 
 function ojn_run_bot($manual = false) {
+    global $wpdb;
+    $mutex = 'ojn:' . md5(DB_NAME . ':' . $wpdb->posts);
+    $lock = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $mutex));
+    if ((string) $lock !== '1') {
+        $msg = (string) $lock === '0' ? 'Ya hay una corrida en curso.' : 'No se pudo obtener el bloqueo en la base de datos.';
+        ojn_log($msg);
+        return array('published' => 0, 'pending' => 0, 'skipped' => 0, 'msg' => $msg);
+    }
+    try {
+        return ojn_import_news($manual);
+    } finally {
+        $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $mutex));
+    }
+}
+
+function ojn_import_news($manual) {
     $max_total = 10;
-    $published = 0; $pending = 0; $skipped = 0;
+    $published = 0; $pending = 0; $skipped = 0; $duplicate = 0;
     $cat_id = ojn_ensure_category();
+    if (!$cat_id) {
+        $msg = 'No se pudo abrir la categoría Noticias locales.';
+        ojn_log($msg);
+        return array('published' => 0, 'pending' => 0, 'skipped' => 0, 'msg' => $msg);
+    }
+    if (!function_exists('mb_check_encoding') || !function_exists('simplexml_load_string')) {
+        $msg = 'Activa las extensiones PHP mbstring y SimpleXML para importar noticias.';
+        ojn_log($msg);
+        return array('published' => 0, 'pending' => 0, 'skipped' => 0, 'msg' => $msg);
+    }
+    $known = ojn_recent_articles($cat_id);
     $enabled = get_option('ojn_feeds_enabled', null);
     $site = parse_url(home_url(), PHP_URL_HOST);
-    $fecha = current_time('d M Y · H:i');
-    $tf = ojn_fonts();
-    ojn_log('Fuente TTF: ' . ($tf[0] ? 'sí (' . basename($tf[0]) . ')' : 'no, texto escalado'));
+    $now = time();
+    $font = ojn_fonts()[0];
+    ojn_log('Fuente TTF: ' . ($font ? basename($font) : 'sin fuente legible o sin GD/FreeType. Se omite la tarjeta generada.'));
     foreach (ojn_feeds() as $feed) {
         if ($enabled !== null && empty($enabled[$feed['name']])) { continue; }
         $ck = 'ojn_fx_' . md5($feed['url']);
@@ -659,42 +681,52 @@ function ojn_run_bot($manual = false) {
             if ($items) { ojn_log('Feed cacheado (<25 min): ' . $feed['name']); }
         }
         if (!$items) {
-            $xmlstr = ojn_fetch($feed['url']);
+            $xmlstr = ojn_fetch($feed['url'], 2097152, 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*');
             if ($xmlstr === null) { ojn_log('Feed falló: ' . $feed['name']); continue; }
             $items = ojn_parse_feed($xmlstr);
             if ($items) {
                 set_transient($ck, $xmlstr, 25 * MINUTE_IN_SECONDS);
-                usleep(1200000);
             }
         }
         if (!$items) { ojn_log('Feed sin entradas: ' . $feed['name']); continue; }
         foreach ($items as $item) {
             if ($published + $pending >= $max_total) { break 2; }
-            $item['url'] = ojn_article_url($item['url']);
-            if ($item['url'] === '') { $skipped++; continue; }
-            if (!empty($item['published'])) {
-                $ts = strtotime($item['published']);
-                if ($ts !== false && $ts < time() - 48 * 3600) { $skipped++; continue; }
+            $ts = !empty($item['published']) ? strtotime($item['published']) : false;
+            if ($ts !== false && $ts < $now - 48 * HOUR_IN_SECONDS) { $skipped++; continue; }
+            if ($ts === false || $ts > $now + 5 * MINUTE_IN_SECONDS) { $ts = 0; }
+            $article_url = ojn_article_url($item['url']);
+            $url_key = ojn_article_key($article_url);
+            if ($url_key === '') { $skipped++; continue; }
+            $fuente = ojn_publisher(($item['source'] ?? '') ?: ($feed['publisher'] ?? ''), $article_url, $feed['name']);
+            $title_key = ojn_title_key($item['title'], $fuente);
+            if ($title_key === '') { $skipped++; continue; }
+            if (isset($known['url'][$url_key])
+                || (isset($known['title'][$title_key]) && abs($now - $known['title'][$title_key]) <= 48 * HOUR_IN_SECONDS)) {
+                $skipped++; $duplicate++; continue;
             }
-            if (mb_strlen(strip_tags((string) $item['body'])) < 250) {
-                $html = ojn_fetch_page($item['url']);
-                if ($html) {
-                    $t = ojn_clean_html($html);
-                    if (mb_strlen($t) > mb_strlen(strip_tags((string) $item['body']))) { $item['body'] = $t; }
+            $body = ojn_clean_html($item['body']);
+            $cls = ojn_classify($item['title'], $body);
+            if (!$cls['local']) { $skipped++; continue; }
+            if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { $skipped++; continue; }
+            if ($cls['tipo'] === 'clima' && preg_match('/pronostic|estara el clima|clima en|por horas|hoy|este (lunes|martes|miercoles|jueves|viernes|sabado|domingo)/i', ojn_normalize($item['title']))) { $skipped++; continue; }
+            if (get_posts(array('post_type' => 'post', 'post_status' => array('publish', 'pending', 'draft', 'private', 'future', 'trash'),
+                'fields' => 'ids', 'numberposts' => 1, 'meta_key' => '_oj_articulo_key', 'meta_value' => $url_key))) {
+                $skipped++; $duplicate++; continue;
+            }
+            $resumen = ojn_resumen($body);
+            $length = mb_strlen($resumen, 'UTF-8');
+            if (($length < 250 || preg_match('/(?:…|\.\.\.)$/u', $resumen))
+                && !in_array(strtolower((string) wp_parse_url($article_url, PHP_URL_HOST)), array('news.google.com', 'www.bing.com', 'bing.com'), true)) {
+                $source_summary = ojn_source_description($article_url);
+                if ($source_summary !== '' && ($length === 0 || mb_strlen($source_summary, 'UTF-8') >= $length + 30)) {
+                    $resumen = $source_summary;
                 }
             }
-            $cls = ojn_classify($item['title'], $item['body']);
-            if (!$cls['local']) { $skipped++; continue; }
-            $hash = sha1(ojn_normalize($item['title']));
-            if (ojn_seen_has($hash)) { $skipped++; continue; }
-            $fuente = ojn_publisher(!empty($item['source']) ? $item['source'] : '', $item['url'], $feed['name']);
-            if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { ojn_mark_seen($hash); $skipped++; continue; }
-            if ($cls['tipo'] === 'clima' && preg_match('/pronostic|estara el clima|clima en|por horas|hoy|este (lunes|martes|miercoles|jueves|viernes|sabado|domingo)/i', ojn_normalize($item['title']))) { ojn_mark_seen($hash); $skipped++; continue; }
+            if (!$ts) { $cls['status'] = 'pending'; }
             $oficial = ojn_is_official($feed['name']) || ojn_is_official($fuente);
-            $resumen = ojn_resumen($item['body']);
             $titulo = $cls['emoji'] . ' ' . $item['title'];
-            $content = ojn_build_content($cls['lugar'], $resumen, $fuente, $item['url'], $oficial, $cls['emoji']);
-            $post_id = wp_insert_post(array(
+            $content = ojn_build_content($cls['lugar'], $resumen, $fuente, $article_url, $oficial, $cls['emoji']);
+            $post_id = wp_insert_post(wp_slash(array(
                 'post_title' => $titulo,
                 'post_content' => $content,
                 'post_status' => $cls['status'],
@@ -708,10 +740,15 @@ function ojn_run_bot($manual = false) {
                     '_oj_emoji' => $cls['emoji'],
                     '_oj_lugar' => (string) $cls['lugar'],
                     '_oj_fuente' => $fuente,
-                    '_oj_url_fuente' => $item['url'],
+                    '_oj_url_fuente' => $article_url,
+                    '_oj_articulo_key' => $url_key,
+                    '_oj_fecha_fuente' => (string) $ts,
+                    '_oj_resumen' => $resumen,
                 ),
-            ), true);
+            )), true);
             if (is_wp_error($post_id)) { ojn_log('Error al crear post: ' . $post_id->get_error_message()); continue; }
+            $known['url'][$url_key] = true;
+            $known['title'][$title_key] = $now;
             $media = null;
             if (!empty($item['img'])) {
                 $media = ojn_sideload_image($item['img'], $titulo);
@@ -723,26 +760,32 @@ function ojn_run_bot($manual = false) {
                 }
             }
             if (!$media) {
+                $fecha = $ts ? wp_date('d M Y · H:i', $ts) : '';
                 $png = ojn_make_card_png($cls['tipo'], $cls['label'], $cls['lugar'], $item['title'], $fuente, $fecha, $site, $resumen);
                 if ($png) {
                     $media = ojn_upload_card($png, $titulo);
                     if ($media && !empty($media['id'])) { set_post_thumbnail($post_id, $media['id']); }
                 }
             }
-            ojn_mark_seen($hash);
             $post_url = get_permalink($post_id);
             if ($cls['status'] === 'publish') {
                 $published++;
                 ojn_log('PUBLICADO: ' . $post_url . ' (' . $cls['lugar'] . ')');
-                ojn_social_crosspost($cls['emoji'], $cls['label'], $cls['lugar'], $item['title'], $post_url, $fuente, $media ? $media['url'] : null, $resumen);
+                $messages = ojn_social_messages($cls['emoji'], $cls['label'], $cls['lugar'], $item['title'], $post_url, $fuente, $resumen);
+                ojn_x_post($messages['fb']);
+                ojn_send_post_to_meta($post_id);
             } else {
                 $pending++;
-                ojn_log('PENDIENTE (revisión): ID ' . $post_id . ' — ' . $item['title']);
+                ojn_log('PENDIENTE (revisión): ID ' . $post_id . ' — ' . $item['title'] . ($ts ? '' : ' · fecha de origen sin verificar'));
             }
         }
     }
+    if ($published && function_exists('rocket_clean_files')) {
+        $page = get_page_by_path('noticias-de-hoy');
+        if ($page) { rocket_clean_files(get_permalink($page)); }
+    }
     update_option('ojn_last_run', current_time('mysql'));
-    $msg = 'Corrida ' . ($manual ? '(manual)' : '(cron)') . ": publicadas=$published pendientes=$pending omitidas=$skipped";
+    $msg = 'Corrida ' . ($manual ? '(manual)' : '(cron)') . ": publicadas=$published pendientes=$pending omitidas=$skipped (duplicadas=$duplicate)";
     ojn_log($msg);
     return array('published' => $published, 'pending' => $pending, 'skipped' => $skipped, 'msg' => $msg);
 }
@@ -796,15 +839,13 @@ add_action('admin_menu', function () {
 
 function ojn_admin_page() {
     if (isset($_POST['ojn_run']) && current_user_can('manage_options')) {
+        check_admin_referer('ojn_run');
         $r = ojn_run_bot(true);
         echo '<div class="notice notice-success"><p><strong>Ejecutado:</strong> ' . esc_html($r['msg']) . '</p></div>';
     }
-    if (isset($_POST['ojn_clear']) && current_user_can('manage_options')) {
-        delete_option('ojn_seen');
-        echo '<div class="notice notice-warning"><p>Se limpió el registro de "ya vistas". La próxima corrida republicará las últimas noticias (después borra las repetidas en Entradas → Papelera).</p></div>';
-    }
     if (isset($_POST['ojn_test']) && current_user_can('manage_options')) {
-        $img = null;
+        check_admin_referer('ojn_test');
+        $attachment_id = 0;
         $tq = new WP_Query(array(
             'post_type' => 'post',
             'post_status' => 'publish',
@@ -814,14 +855,15 @@ function ojn_admin_page() {
             'no_found_rows' => true,
         ));
         if ($tq->have_posts() && !empty($tq->posts[0])) {
-            $img = get_the_post_thumbnail_url((int) $tq->posts[0], 'large');
+            $attachment_id = (int) get_post_thumbnail_id((int) $tq->posts[0]);
         }
         wp_reset_postdata();
         ojn_log('PRUEBA DE REDES: enviando mensaje de prueba...');
-        ojn_social_crosspost('🧪', 'Prueba', 'Veracruz', 'Publicación de prueba del bot de noticias de ojojarocho.online', home_url('/noticias-de-hoy/'), 'ojojarocho.online', $img);
-        echo '<div class="notice notice-success"><p><strong>Prueba enviada.</strong> Revisa el resultado de cada red en el log de abajo (Facebook / Instagram / X).</p></div>';
+        ojn_social_test($attachment_id);
+        echo '<div class="notice notice-info"><p>Revisa el resultado de la prueba en el registro de abajo.</p></div>';
     }
     if (isset($_POST['ojn_save']) && current_user_can('manage_options')) {
+        check_admin_referer('ojn_save');
         update_option('ojn_fb_page_id', sanitize_text_field($_POST['ojn_fb_page_id'] ?? ''));
         update_option('ojn_fb_token', sanitize_text_field($_POST['ojn_fb_token'] ?? ''));
         update_option('ojn_ig_id', sanitize_text_field($_POST['ojn_ig_id'] ?? ''));
@@ -851,22 +893,19 @@ function ojn_admin_page() {
     $enabled = get_option('ojn_feeds_enabled', null);
     $log = get_option('ojn_log', array());
     $host = esc_html(parse_url(home_url(), PHP_URL_HOST));
+    $font = ojn_fonts()[0];
 
     echo '<div class="wrap">';
     echo '<h1>&#128240; Noticias bot &mdash; ojojarocho.online</h1>';
-    echo '<p>Última corrida automática: <strong>' . esc_html($last) . '</strong></p>';
-    echo '<p style="color:#666">Diagnóstico del servidor: cURL=' . (function_exists('curl_init') ? 'sí' : 'NO') . ' · allow_url_fopen=' . (ini_get('allow_url_fopen') ? 'sí' : 'NO') . '</p>';
+    echo '<p>Última corrida: <strong>' . esc_html($last) . '</strong></p>';
+    echo '<p>Fuente de tarjetas PNG: <strong>' . esc_html($font ? basename($font) : 'sin fuente legible o sin GD/FreeType') . '</strong></p>';
     echo '<p>El bot corre solo cada 30 minutos (WP-Cron). Si tu sitio recibe visitas, se ejecuta al vuelo; si no, configura un cron externo que pegue <code>https://' . $host . '/wp-cron.php</code> cada 30 min.</p>';
 
     echo '<h2>&#9654; Ejecutar ahora</h2>';
     echo '<form method="post">';
     wp_nonce_field('ojn_run');
     echo '<input type="hidden" name="ojn_run" value="1">';
-    echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button>';
-    echo ' <form method="post" style="display:inline-block;margin-left:8px">';
-    wp_nonce_field('ojn_clear');
-    echo '<input type="hidden" name="ojn_clear" value="1">';
-    echo '<button class="button">Limpiar "ya vistas" (republicar últimas)</button></form></p>';
+    echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button></p>';
     echo '</form>';
 
     echo '<h2>&#128248; Probar redes sociales</h2>';
@@ -898,7 +937,7 @@ function ojn_admin_page() {
     foreach (ojn_tipos() as $key => $t) {
         echo '<label style="margin-right:18px"><input type="checkbox" name="ojn_auto_types[]" value="' . esc_attr($key) . '"' . (in_array($key, (array) $auto, true) ? ' checked' : '') . '> ' . $t['emoji'] . ' ' . esc_html($t['label']) . '</label>';
     }
-    echo '<h3>Fuentes (feeds) activas</h3>';
+    echo '<h3>Fuentes RSS activas</h3><p>Los RSS directos se revisan primero.</p>';
     foreach (ojn_feeds() as $f) {
         $on = ($enabled === null || !empty($enabled[$f['name']]));
         echo '<label style="display:block;margin:2px 0"><input type="checkbox" name="ojn_feed_on[' . esc_attr($f['name']) . ']" value="1"' . ($on ? ' checked' : '') . '> ' . esc_html($f['name']) . ' <code>' . esc_html($f['url']) . '</code></label>';
@@ -921,7 +960,8 @@ function ojn_news_list_page() {
         . '<a class="button button-primary" href="' . esc_url(home_url('/noticias-de-hoy/')) . '" target="_blank">Ver página Noticias de hoy</a> '
         . '<a class="button" href="' . esc_url(admin_url('edit.php?category_name=noticias-locales')) . '">Gestionar entradas</a> '
         . '<a class="button" href="' . esc_url(admin_url('edit.php?post_status=pending&post_type=post')) . '">Pendientes de aprobar</a></p>';
-    $q = new WP_Query(array(
+    $post_id = absint($_GET['ojn_post_id'] ?? 0);
+    $args = array(
         'post_type'      => 'post',
         'post_status'    => array('publish', 'pending'),
         'category_name'  => 'noticias-locales',
@@ -929,7 +969,19 @@ function ojn_news_list_page() {
         'orderby'        => 'date',
         'order'          => 'DESC',
         'no_found_rows'  => true,
-    ));
+    );
+    if ($post_id) { $args['p'] = $post_id; }
+    if (current_user_can('manage_options')) {
+        echo '<form method="get" action="' . esc_url(admin_url('admin.php')) . '"><p>'
+            . '<input type="hidden" name="page" value="ojn-noticias">'
+            . '<label for="ojn_post_id">ID de la entrada </label>'
+            . '<input type="number" name="ojn_post_id" id="ojn_post_id" min="1" value="' . esc_attr($post_id ?: '') . '"> '
+            . '<button class="button">Buscar</button></p></form>';
+    }
+    if (!empty($_GET['ojn_meta_checked'])) {
+        echo '<div class="notice notice-info"><p>Revisa el estado de entrega de la noticia y el registro del Panel del bot.</p></div>';
+    }
+    $q = new WP_Query($args);
     echo '<table class="widefat striped"><thead><tr><th>Título</th><th>Tipo</th><th>Estado</th><th>Lugar</th><th>Acciones</th></tr></thead><tbody>';
     while ($q->have_posts()) {
         $q->the_post();
@@ -939,11 +991,22 @@ function ojn_news_list_page() {
         echo '<tr><td><a href="' . esc_url(get_edit_post_link(get_the_ID())) . '">' . esc_html(get_the_title()) . '</a></td>'
             . '<td>' . esc_html($tipo) . '</td><td>' . $estado . '</td>'
             . '<td>' . esc_html($lugar ?: 'Veracruz') . '</td>'
-            . '<td><a href="' . esc_url(get_permalink()) . '" target="_blank">Ver</a></td></tr>';
+            . '<td><a href="' . esc_url(get_permalink()) . '" target="_blank">Ver</a>';
+        if (current_user_can('manage_options') && ojn_social_post_is_public(get_post())) {
+            echo ojn_social_controls(get_the_ID());
+        }
+        echo '</td></tr>';
     }
     wp_reset_postdata();
     echo '</tbody></table></div>';
 }
+
+add_action('save_post_post', function ($post_id, $post, $update) {
+    if (!$update || !function_exists('rocket_clean_files') || !ojn_social_post_is_public($post)) { return; }
+    $page = get_page_by_path('noticias-de-hoy');
+    $url = $page ? get_permalink($page) : false;
+    if ($url) { rocket_clean_files($url); }
+}, 20, 3);
 
 /* ==================== SHORTCODES ==================== */
 function ojn_estilos() {
@@ -972,7 +1035,7 @@ function ojn_estilos() {
 .ojn-tab:hover{border-color:#4ade80;color:#4ade80}
 .ojn-tab.ojn-active{background:var(--ojn-brand);border-color:var(--ojn-brand);color:#fff}
 
-.ojn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.ojn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px}
 .ojn-card{display:flex;flex-direction:column;background:var(--ojn-card);color:var(--ojn-text);border-radius:14px;overflow:hidden;text-decoration:none;border:1px solid var(--ojn-border);border-left-width:4px;transition:transform .18s ease,box-shadow .18s ease}
 .ojn-card:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.25)}
 .ojn-tipo-seguridad{border-left-color:#dc2626}
@@ -983,6 +1046,7 @@ function ojn_estilos() {
 .ojn-img-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
 .ojn-card:hover .ojn-img-wrap img{transform:scale(1.05)}
 .ojn-body{padding:14px 16px 16px}
+.ojn-card .ojn-summary{margin:12px 0 0;color:var(--ojn-text);font-size:.9rem;line-height:1.55;overflow-wrap:anywhere}
 .ojn-ph{height:170px;display:flex;align-items:center;justify-content:center;position:relative}
 .ojn-ph span{font-size:3.2rem;opacity:.95;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 .ojn-ph::after{content:"ojojarocho.online";position:absolute;bottom:10px;right:14px;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:rgba(248,250,252,.55);font-weight:700}
@@ -1010,12 +1074,16 @@ function ojn_estilos() {
 .ojn-hero-img{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease}
 .ojn-hero:hover .ojn-hero-img{transform:scale(1.04)}
 .ojn-hero-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,rgba(15,23,42,.55) 55%,rgba(15,23,42,.96) 100%)}
-.ojn-hero-body{position:relative;padding:24px 28px;max-width:820px}
+.ojn-hero-body{position:relative;box-sizing:border-box;width:100%;padding:30px 32px;max-width:860px}
+.ojn-hero .ojn-summary{color:#e2e8f0;font-size:clamp(.95rem,1.5vw,1.1rem);max-width:68ch}
+.ojn-hero .ojn-meta{color:#e2e8f0}
+.ojn-hero .ojn-meta .ojn-hace{color:#e5f8ff}
+.ojn-hero-link{display:inline-block;margin-top:16px;color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .ojn-ph-hero-seguridad{background:linear-gradient(135deg,#7f1d1d,#450a0a)}
 .ojn-ph-hero-vialidad{background:linear-gradient(135deg,#b45309,#451a03)}
 .ojn-ph-hero-clima{background:linear-gradient(135deg,#1e40af,#172554)}
 .ojn-ph-hero-general{background:linear-gradient(135deg,#0f766e,#042f2e)}
-.ojn-hero-body h3{margin:0 0 10px;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.25;font-family:"Playfair Display",Georgia,serif;font-weight:800}
+.ojn-hero .ojn-hero-body h3{margin:0 0 10px;min-height:0;color:#f8fafc;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.25;font-family:"Playfair Display",Georgia,serif;font-weight:800}
 
 .ojn-lista{list-style:none;margin:12px 0;padding:0}
 .ojn-lista li{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--ojn-border)}
@@ -1043,21 +1111,58 @@ document.addEventListener("DOMContentLoaded",function(){
         });
     });
 });
-function ojnTick(){document.querySelectorAll(".ojn-hace").forEach(function(el){var ts=parseInt(el.getAttribute("data-ts"),10);if(!ts){return;}var s=Math.max(0,Math.floor(Date.now()/1000)-ts);var t;if(s<60){t="ahora";}else if(s<3600){t="hace "+Math.floor(s/60)+" min";}else if(s<86400){t="hace "+Math.floor(s/3600)+" h";}else{t="hace "+Math.floor(s/86400)+" d";}el.textContent="🕒 "+t;});}
-ojnTick();setInterval(ojnTick,60000);
+(function () {
+    function updateAges() {
+        document.querySelectorAll("time.ojn-hace[data-ts]").forEach(function (el) {
+            var stamp = Number(el.dataset.ts);
+            if (!stamp) { return; }
+            var minutes = Math.max(0, Math.floor((Date.now() / 1000 - stamp) / 60));
+            if (minutes < 1) { el.textContent = "🕒 Ahora"; }
+            else if (minutes < 60) { el.textContent = "🕒 Hace " + minutes + " min"; }
+            else if (minutes < 1440) { el.textContent = "🕒 Hace " + Math.floor(minutes / 60) + " h"; }
+            else { el.textContent = "🕒 Hace " + Math.floor(minutes / 1440) + " d"; }
+        });
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", updateAges);
+    } else {
+        updateAges();
+    }
+    window.setInterval(updateAges, 60000);
+})();
 </script>';
 }
 
 function ojn_query($limite) {
-    return new WP_Query(array(
+    $limit = max(1, min(100, intval($limite)));
+    $query = new WP_Query(array(
         'post_type'      => 'post',
         'post_status'    => 'publish',
         'category_name'  => 'noticias-locales',
-        'posts_per_page' => max(1, intval($limite)),
+        'posts_per_page' => $limit * 3,
         'orderby'        => 'date',
         'order'          => 'DESC',
         'no_found_rows'  => true,
     ));
+    $posts = array();
+    $urls = array();
+    $titles = array();
+    foreach ($query->posts as $post) {
+        $url = get_post_meta($post->ID, '_oj_url_fuente', true);
+        $source = get_post_meta($post->ID, '_oj_fuente', true);
+        $url_key = $url ? ojn_article_key($url) : '';
+        $title_key = $url && function_exists('mb_check_encoding') ? ojn_title_key($post->post_title, ojn_publisher($source, ojn_article_url($url), $source)) : '';
+        $stamp = (int) get_post_time('U', true, $post);
+        if (($url_key && isset($urls[$url_key]))
+            || ($title_key && isset($titles[$title_key]) && abs($stamp - $titles[$title_key]) < 48 * HOUR_IN_SECONDS)) { continue; }
+        if ($url_key) { $urls[$url_key] = true; }
+        if ($title_key) { $titles[$title_key] = $stamp; }
+        $posts[] = $post;
+        if (count($posts) >= $limit) { break; }
+    }
+    $query->posts = $posts;
+    $query->post_count = count($posts);
+    return $query;
 }
 
 function ojn_badge($tipo) {
@@ -1068,9 +1173,17 @@ function ojn_badge($tipo) {
     return '<span class="ojn-badge ojn-' . esc_attr($tipo) . '">' . $emoji . ' ' . esc_html($label) . '</span>';
 }
 
-function ojn_meta_html($lugar) {
+function ojn_age_html($stamp) {
+    if (!$stamp) { return ''; }
+    $date = wp_date('j M Y, H:i', $stamp);
+    return '<time class="ojn-hace" datetime="' . esc_attr(gmdate('c', $stamp))
+        . '" data-ts="' . esc_attr($stamp) . '" title="' . esc_attr('Publicado en Ojo Jarocho · ' . $date)
+        . '">&#128338; ' . esc_html($date) . '</time>';
+}
+
+function ojn_meta_html($lugar, $stamp) {
     return '<p class="ojn-meta"><span>&#128205; ' . esc_html($lugar ?: 'Veracruz') . '</span>'
-        . '<span class="ojn-hace" data-ts="' . esc_attr(get_post_time('U', true)) . '">&#128338; ' . esc_html(wp_date('j M Y, H:i', get_post_time('U', true))) . '</span></p>';
+        . ojn_age_html($stamp) . '</p>';
 }
 
 add_shortcode('noticias_hoy', function ($atts) {
@@ -1090,6 +1203,8 @@ add_shortcode('noticias_hoy', function ($atts) {
             'tipo'    => sanitize_key(get_post_meta(get_the_ID(), '_oj_tipo', true) ?: 'general'),
             'lugar'   => get_post_meta(get_the_ID(), '_oj_lugar', true),
             'img'     => get_the_post_thumbnail_url(get_the_ID(), 'large'),
+            'stamp'   => (int) get_post_time('U', true, get_the_ID()),
+            'summary' => ojn_post_summary(get_post(), 400),
         );
     }
     wp_reset_postdata();
@@ -1119,7 +1234,7 @@ add_shortcode('noticias_hoy', function ($atts) {
         }
     }
     $hero = '<a class="ojn-card ojn-hero ojn-tipo-' . esc_attr($h['tipo']) . '" href="' . esc_url($h['url']) . '">';
-    if ($h['img']) {
+    if ($h['img'] && !preg_match('~(?:^|/)ojn-card-~', (string) wp_parse_url($h['img'], PHP_URL_PATH))) {
         $hero .= '<div class="ojn-hero-img" style="background-image:url(' . esc_url($h['img']) . ')"></div>';
     } else {
         $hero .= '<div class="ojn-hero-img ojn-ph-hero ojn-ph-hero-' . esc_attr($h['tipo']) . '"></div>';
@@ -1127,8 +1242,9 @@ add_shortcode('noticias_hoy', function ($atts) {
     $hero .= '<div class="ojn-hero-overlay"></div><div class="ojn-hero-body">'
         . ojn_badge($h['tipo'])
         . '<h3>' . esc_html($h['title']) . '</h3>'
-        . ojn_meta_html($h['lugar'])
-        . '</div></a>';
+        . ojn_meta_html($h['lugar'], $h['stamp'])
+        . ($h['summary'] !== '' ? '<p class="ojn-summary">' . esc_html($h['summary']) . '</p>' : '')
+        . '<span class="ojn-hero-link">Leer nota →</span></div></a>';
 
     // Grid con el resto
     $grid = '<div class="ojn-grid">' . $hero;
@@ -1142,7 +1258,8 @@ add_shortcode('noticias_hoy', function ($atts) {
         }
         $grid .= '<div class="ojn-body">' . ojn_badge($it['tipo'])
             . '<h3>' . esc_html($it['title']) . '</h3>'
-            . ojn_meta_html($it['lugar'])
+            . ojn_meta_html($it['lugar'], $it['stamp'])
+            . ($it['summary'] !== '' ? '<p class="ojn-summary">' . esc_html(ojn_resumen($it['summary'], 200)) . '</p>' : '')
             . '</div></a>';
     }
     $grid .= '</div>';
@@ -1166,7 +1283,7 @@ add_shortcode('noticias_recientes', function ($atts) {
         $html .= '<li>' . ojn_badge($tipo)
             . '<a href="' . esc_url(get_permalink()) . '">' . esc_html(get_the_title()) . '</a>'
             . '<span class="ojn-meta">&#128205; ' . esc_html($lugar ?: 'Veracruz')
-            . ' · <span class="ojn-hace" data-ts="' . esc_attr(get_post_time('U', true)) . '">&#128338; ' . esc_html(wp_date('j M Y, H:i', get_post_time('U', true))) . '</span></span></li>';
+            . ' · ' . ojn_age_html((int) get_post_time('U', true, get_the_ID())) . '</span></li>';
     }
     wp_reset_postdata();
     return $html . '</ul>';
@@ -1239,7 +1356,6 @@ add_action('wp_head', function () {
             . '.ojn-fuente-box{margin:22px 0;padding:14px 18px;border-left:4px solid var(--ojn-brand,#dc2626);background:rgba(127,29,29,.06);border-radius:0 10px 10px 0;font-size:.9rem}'
             . '.ojn-dev{font-size:.82rem;color:#94a3b8;font-style:italic}';
         echo '<style>' . $css . '</style>';
-        echo '<script>function ojnTick(){document.querySelectorAll(".ojn-hace").forEach(function(el){var ts=parseInt(el.getAttribute("data-ts"),10);if(!ts){return;}var s=Math.max(0,Math.floor(Date.now()/1000)-ts);var t;if(s<60){t="ahora";}else if(s<3600){t="hace "+Math.floor(s/60)+" min";}else if(s<86400){t="hace "+Math.floor(s/3600)+" h";}else{t="hace "+Math.floor(s/86400)+" d";}el.textContent="🕒 "+t;});}ojnTick();setInterval(ojnTick,60000);</script>';
         return;
     }
     if ($css) { echo '<style>' . $css . '</style>'; }
@@ -1251,8 +1367,11 @@ add_filter('the_content', function ($content) {
     $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
     $fuente = get_post_meta(get_the_ID(), '_oj_fuente', true);
     $url_fuente = get_post_meta(get_the_ID(), '_oj_url_fuente', true);
+    $fecha_fuente = (int) get_post_meta(get_the_ID(), '_oj_fecha_fuente', true);
+    if ($url_fuente) { $content = ojn_apply_editorial_lead($content, get_post()); }
     $content = '<div class="ojn-single-head" style="margin:0 0 14px">' . ojn_badge($tipo)
-        . '<div class="ojn-single-meta"><span class="ojn-lugar">📍 ' . esc_html($lugar ?: 'Veracruz') . '</span><span class="ojn-hace" data-ts="' . esc_attr(get_post_time('U', true)) . '">🕒 ' . esc_html(wp_date('j M Y, H:i', get_post_time('U', true))) . '</span>'
+        . '<div class="ojn-single-meta"><span class="ojn-lugar">📍 ' . esc_html($lugar ?: 'Veracruz') . '</span><span>🕒 Publicado en Ojo Jarocho el ' . esc_html(get_the_date()) . ' a las ' . esc_html(get_the_time()) . '</span>'
+        . ($fecha_fuente ? '<span>Fecha del medio · ' . esc_html(wp_date('j M Y, H:i', $fecha_fuente)) . '</span>' : '')
         . ($fuente ? '<span>Fuente: <a href="' . esc_url($url_fuente) . '" target="_blank" rel="noopener nofollow">' . esc_html($fuente) . '</a></span>' : '')
         . '</div></div>' . $content;
     if ($fuente && $url_fuente) {
