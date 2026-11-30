@@ -778,6 +778,9 @@ function ojn_admin_page() {
         update_option('ojn_x_at', sanitize_text_field($_POST['ojn_x_at'] ?? ''));
         update_option('ojn_x_ats', sanitize_text_field($_POST['ojn_x_ats'] ?? ''));
         update_option('ojn_hashtags', sanitize_text_field($_POST['ojn_hashtags'] ?? '#Cardel #Veracruz #Xalapa #NoticiasLocales'));
+        update_option('ojn_tema', ($_POST['ojn_tema'] ?? 'oscuro') === 'claro' ? 'claro' : 'oscuro');
+        $c = sanitize_hex_color($_POST['ojn_color'] ?? '');
+        update_option('ojn_color', $c ?: '#dc2626');
         $auto = isset($_POST['ojn_auto_types']) ? array_map('sanitize_key', (array) $_POST['ojn_auto_types']) : array();
         update_option('ojn_auto_types', $auto);
         $feeds_en = array();
@@ -835,6 +838,8 @@ function ojn_admin_page() {
     echo '<tr><th scope="row">X (Twitter) Access Token</th><td><input type="password" name="ojn_x_at" value="' . esc_attr(get_option('ojn_x_at', '')) . '" class="regular-text"></td></tr>';
     echo '<tr><th scope="row">X (Twitter) Access Token Secret</th><td><input type="password" name="ojn_x_ats" value="' . esc_attr(get_option('ojn_x_ats', '')) . '" class="regular-text"> <span class="description">vacío = no publica en X. Nota: publicar en X requiere plan de pago de la API de X (developer.x.com)</span></td></tr>';
     echo '<tr><th scope="row">Hashtags</th><td><input type="text" name="ojn_hashtags" value="' . esc_attr($hashtags) . '" class="regular-text"></td></tr>';
+    echo '<tr><th scope="row">Tema de las tarjetas</th><td><select name="ojn_tema"><option value="oscuro"' . (get_option('ojn_tema', 'oscuro') === 'oscuro' ? ' selected' : '') . '>Oscuro</option><option value="claro"' . (get_option('ojn_tema', 'oscuro') === 'claro' ? ' selected' : '') . '>Claro</option></select></td></tr>';
+    echo '<tr><th scope="row">Color de marca</th><td><input type="color" name="ojn_color" value="' . esc_attr(get_option('ojn_color', '#dc2626')) . '"> <span class="description">se usa en insignias, ticker y enlaces de las noticias</span></td></tr>';
     echo '</table>';
 
     echo '<h3>Tipos que se publican solos (el resto queda pendiente de tu revisión)</h3>';
@@ -895,12 +900,15 @@ function ojn_estilos() {
         return;
     }
     $done = true;
+    $brand = get_option('ojn_color', '#dc2626');
     echo '<style>
 @import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;600;700&display=swap");
 
-.ojn-wrap{margin:24px 0;font-family:"Inter",system-ui,sans-serif}
+:root{--ojn-brand:' . esc_attr($brand) . '}
+.ojn-wrap{margin:24px 0;font-family:"Inter",system-ui,sans-serif;--ojn-card:#0f172a;--ojn-text:#f8fafc;--ojn-muted:#94a3b8;--ojn-border:#1e293b}
+.ojn-wrap.ojn-claro{--ojn-card:#ffffff;--ojn-text:#0f172a;--ojn-muted:#64748b;--ojn-border:#e2e8f0}
 .ojn-ticker{display:flex;align-items:center;gap:12px;background:#0f172a;border-radius:10px;padding:10px 14px;margin-bottom:18px;overflow:hidden}
-.ojn-ticker-label{flex:0 0 auto;background:#dc2626;color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.ojn-ticker-label{flex:0 0 auto;background:var(--ojn-brand);color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .ojn-ticker-track{flex:1;overflow:hidden;white-space:nowrap}
 .ojn-ticker-move{display:inline-block;padding-left:100%;animation:ojn-scroll 40s linear infinite}
 .ojn-ticker-move a{color:#e2e8f0;text-decoration:none;margin-right:48px;font-size:.85rem;font-weight:600}
@@ -910,10 +918,10 @@ function ojn_estilos() {
 .ojn-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .ojn-tab{background:#0f172a;color:#e2e8f0;border:1px solid #1e293b;border-radius:999px;padding:7px 16px;font-size:.8rem;font-weight:700;cursor:pointer;transition:all .15s ease}
 .ojn-tab:hover{border-color:#4ade80;color:#4ade80}
-.ojn-tab.ojn-active{background:#166534;border-color:#166534;color:#fff}
+.ojn-tab.ojn-active{background:var(--ojn-brand);border-color:var(--ojn-brand);color:#fff}
 
 .ojn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
-.ojn-card{display:flex;flex-direction:column;background:#0f172a;color:#e2e8f0;border-radius:14px;overflow:hidden;text-decoration:none;border:1px solid #1e293b;border-left-width:4px;transition:transform .18s ease,box-shadow .18s ease}
+.ojn-card{display:flex;flex-direction:column;background:var(--ojn-card);color:var(--ojn-text);border-radius:14px;overflow:hidden;text-decoration:none;border:1px solid var(--ojn-border);border-left-width:4px;transition:transform .18s ease,box-shadow .18s ease}
 .ojn-card:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,.25)}
 .ojn-tipo-seguridad{border-left-color:#dc2626}
 .ojn-tipo-vialidad{border-left-color:#f59e0b}
@@ -938,9 +946,13 @@ function ojn_estilos() {
 .ojn-vialidad{background:#92400e;color:#fde68a}
 .ojn-clima{background:#1e3a8a;color:#bfdbfe}
 .ojn-general{background:#134e4a;color:#99f6e4}
-.ojn-card h3{margin:0 0 10px;font-size:1.02rem;line-height:1.4;color:#f8fafc;font-family:"Playfair Display",Georgia,serif;font-weight:700}
-.ojn-meta{font-size:.78rem;color:#94a3b8;margin:0;display:flex;flex-wrap:wrap;gap:6px}
-.ojn-meta .ojn-hace{color:#4ade80;font-weight:600}
+.ojn-card h3{margin:0 0 10px;font-size:1.02rem;line-height:1.4;color:var(--ojn-text);font-family:"Playfair Display",Georgia,serif;font-weight:700}
+.ojn-meta{font-size:.78rem;color:var(--ojn-muted);margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.ojn-meta .ojn-hace{color:var(--ojn-brand);font-weight:700}
+.ojn-claro .ojn-hace{filter:none}
+.ojn-claro .ojn-card{box-shadow:0 2px 10px rgba(15,23,42,.08)}
+.ojn-claro .ojn-card:hover{box-shadow:0 14px 30px rgba(15,23,42,.14)}
+.ojn-claro .ojn-meta{color:var(--ojn-muted)}
 
 .ojn-hero{grid-column:1/-1;position:relative;min-height:340px;display:flex;align-items:flex-end;border-radius:16px;overflow:hidden;border:1px solid #1e293b;text-decoration:none;color:#f8fafc}
 .ojn-hero-img{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform .5s ease}
@@ -954,7 +966,7 @@ function ojn_estilos() {
 .ojn-hero-body h3{margin:0 0 10px;font-size:clamp(1.4rem,3vw,2.1rem);line-height:1.25;font-family:"Playfair Display",Georgia,serif;font-weight:800}
 
 .ojn-lista{list-style:none;margin:12px 0;padding:0}
-.ojn-lista li{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid #e2e8f0}
+.ojn-lista li{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--ojn-border)}
 .ojn-lista a{color:inherit;text-decoration:none;font-weight:600}
 .ojn-lista a:hover{text-decoration:underline}
 .ojn-lista .ojn-meta{white-space:nowrap;font-size:.78rem}
@@ -1085,7 +1097,8 @@ add_shortcode('noticias_hoy', function ($atts) {
     }
     $grid .= '</div>';
 
-    return '<div class="ojn-wrap">' . $ticker . $tabs . $grid . '</div>';
+    $tema_cls = get_option('ojn_tema', 'oscuro') === 'claro' ? ' ojn-claro' : '';
+    return '<div class="ojn-wrap' . $tema_cls . '">' . $ticker . $tabs . $grid . '</div>';
 });
 
 add_shortcode('noticias_recientes', function ($atts) {
@@ -1152,3 +1165,48 @@ add_action('wp_head', function () {
     if ($fuente && $url_fuente) { $schema['isBasedOn'] = $url_fuente; }
     echo '<script type="application/ld+json">' . wp_json_encode($schema) . '</script>' . "\n";
 });
+
+add_action('wp_head', function () {
+    $css = '';
+    if (is_page('noticias-de-hoy')) {
+        $css .= '.entry-header .entry-title{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.15;margin-bottom:6px}'
+            . '.ojn-page-sub{color:#64748b;font-size:1rem;margin:0 0 8px;max-width:760px}'
+            . '.ojn-page-updated{font-size:.8rem;color:#94a3b8;margin-bottom:18px}';
+    }
+    if (is_single() && has_category('noticias-locales')) {
+        $tipo = get_post_meta(get_the_ID(), '_oj_tipo', true);
+        $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
+        $fuente = get_post_meta(get_the_ID(), '_oj_fuente', true);
+        $url_fuente = get_post_meta(get_the_ID(), '_oj_url_fuente', true);
+        $badge = ojn_badge($tipo);
+        $css .= '.single .entry-header{margin-bottom:14px}'
+            . '.single .entry-title{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:clamp(1.5rem,3.4vw,2.3rem);line-height:1.2}'
+            . '.ojn-single-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 16px;font-size:.85rem;color:#64748b}'
+            . '.ojn-single-meta .ojn-lugar{font-weight:700}'
+            . '.single .post-thumbnail img,.single .entry-content img{max-width:100%;border-radius:14px;height:auto}'
+            . '.single .entry-content{font-size:1.06rem;line-height:1.75}'
+            . '.single .entry-content p{margin:0 0 1.1em}'
+            . '.ojn-fuente-box{margin:22px 0;padding:14px 18px;border-left:4px solid var(--ojn-brand,#dc2626);background:rgba(127,29,29,.06);border-radius:0 10px 10px 0;font-size:.9rem}'
+            . '.ojn-dev{font-size:.82rem;color:#94a3b8;font-style:italic}';
+        echo '<style>' . $css . '</style>';
+        return;
+    }
+    if ($css) { echo '<style>' . $css . '</style>'; }
+});
+
+add_filter('the_content', function ($content) {
+    if (!is_single() || !has_category('noticias-locales')) { return $content; }
+    $tipo = get_post_meta(get_the_ID(), '_oj_tipo', true);
+    $lugar = get_post_meta(get_the_ID(), '_oj_lugar', true);
+    $fuente = get_post_meta(get_the_ID(), '_oj_fuente', true);
+    $url_fuente = get_post_meta(get_the_ID(), '_oj_url_fuente', true);
+    $content = '<div class="ojn-single-head" style="margin:0 0 14px">' . ojn_badge($tipo)
+        . '<div class="ojn-single-meta"><span class="ojn-lugar">📍 ' . esc_html($lugar ?: 'Veracruz') . '</span><span>🕒 ' . esc_html(get_the_date()) . ' ' . esc_html(get_the_time()) . '</span>'
+        . ($fuente ? '<span>Fuente: <a href="' . esc_url($url_fuente) . '" target="_blank" rel="noopener nofollow">' . esc_html($fuente) . '</a></span>' : '')
+        . '</div></div>' . $content;
+    if ($fuente && $url_fuente) {
+        $content .= '<div class="ojn-fuente-box">📰 Esta nota se publicó automáticamente desde la cobertura de <strong>' . esc_html($fuente) . '</strong>. <a href="' . esc_url($url_fuente) . '" target="_blank" rel="noopener nofollow">Leer la nota original ↗</a></div>';
+        $content .= '<p class="ojn-dev">Noticia en desarrollo: la actualizaremos con información verificada.</p>';
+    }
+    return $content;
+}, 20);
