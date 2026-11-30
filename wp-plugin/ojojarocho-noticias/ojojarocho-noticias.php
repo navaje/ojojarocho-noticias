@@ -517,13 +517,14 @@ function ojn_build_content($lugar, $resumen, $fuente, $url_fuente, $oficial, $em
         . '<p><em>Noticia en desarrollo. Esta entrada se actualiza con la información verificada. ' . $emoji . '</em></p>';
 }
 
-function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuente, $image_url) {
+function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuente, $image_url, $resumen = '') {
     $page = get_option('ojn_fb_page_id', '');
     $tok = get_option('ojn_fb_token', '');
     $ig = get_option('ojn_ig_id', '');
     $hashtags = get_option('ojn_hashtags', '#Cardel #Veracruz #Xalapa #NoticiasLocales');
-    $msg = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . "\n\n🔗 Leer en ojojarocho.online: " . $post_url . "\n\nFuente: " . $fuente . "\n" . $hashtags;
-    $msg_ig = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . "\n\n🔗 Link en la bio → ojojarocho.online/noticias-de-hoy\n\nFuente: " . $fuente . "\n" . $hashtags;
+    $res_corto = $resumen !== '' ? ojn_resumen($resumen, 300) : '';
+    $msg = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . ($res_corto !== '' ? "\n\n" . $res_corto : '') . "\n\n🔗 Leer en ojojarocho.online: " . $post_url . "\n\nFuente: " . $fuente . "\n" . $hashtags;
+    $msg_ig = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . ($res_corto !== '' ? "\n\n" . $res_corto : '') . "\n\n🔗 Link en la bio → ojojarocho.online/noticias-de-hoy\n\nFuente: " . $fuente . "\n" . $hashtags;
     ojn_x_post($msg);
     if (!$page || !$tok) { ojn_log('Facebook deshabilitado (faltan FB_PAGE_ID / token)'); return; }
     if ($image_url) {
@@ -654,7 +655,7 @@ function ojn_run_bot($manual = false) {
             if ($cls['status'] === 'publish') {
                 $published++;
                 ojn_log('PUBLICADO: ' . $post_url . ' (' . $cls['lugar'] . ')');
-                ojn_social_crosspost($cls['emoji'], $cls['label'], $cls['lugar'], $item['title'], $post_url, $fuente, $media ? $media['url'] : null);
+                ojn_social_crosspost($cls['emoji'], $cls['label'], $cls['lugar'], $item['title'], $post_url, $fuente, $media ? $media['url'] : null, $resumen);
             } else {
                 $pending++;
                 ojn_log('PENDIENTE (revisión): ID ' . $post_id . ' — ' . $item['title']);
@@ -715,15 +716,15 @@ add_action('admin_menu', function () {
 });
 
 function ojn_admin_page() {
-    if (isset($_POST['ojn_run']) && check_admin_referer('ojn_run')) {
+    if (isset($_POST['ojn_run']) && current_user_can('manage_options')) {
         $r = ojn_run_bot(true);
         echo '<div class="notice notice-success"><p><strong>Ejecutado:</strong> ' . esc_html($r['msg']) . '</p></div>';
     }
-    if (isset($_POST['ojn_clear']) && check_admin_referer('ojn_clear')) {
+    if (isset($_POST['ojn_clear']) && current_user_can('manage_options')) {
         delete_option('ojn_seen');
         echo '<div class="notice notice-warning"><p>Se limpió el registro de "ya vistas". La próxima corrida republicará las últimas noticias (después borra las repetidas en Entradas → Papelera).</p></div>';
     }
-    if (isset($_POST['ojn_test']) && check_admin_referer('ojn_test')) {
+    if (isset($_POST['ojn_test']) && current_user_can('manage_options')) {
         $img = null;
         $tq = new WP_Query(array(
             'post_type' => 'post',
@@ -741,7 +742,7 @@ function ojn_admin_page() {
         ojn_social_crosspost('🧪', 'Prueba', 'Veracruz', 'Publicación de prueba del bot de noticias de ojojarocho.online', home_url('/noticias-de-hoy/'), 'ojojarocho.online', $img);
         echo '<div class="notice notice-success"><p><strong>Prueba enviada.</strong> Revisa el resultado de cada red en el log de abajo (Facebook / Instagram / X).</p></div>';
     }
-    if (isset($_POST['ojn_save']) && check_admin_referer('ojn_save')) {
+    if (isset($_POST['ojn_save']) && current_user_can('manage_options')) {
         update_option('ojn_fb_page_id', sanitize_text_field($_POST['ojn_fb_page_id'] ?? ''));
         update_option('ojn_fb_token', sanitize_text_field($_POST['ojn_fb_token'] ?? ''));
         update_option('ojn_ig_id', sanitize_text_field($_POST['ojn_ig_id'] ?? ''));
