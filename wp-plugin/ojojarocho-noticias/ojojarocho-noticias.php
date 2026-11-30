@@ -176,8 +176,14 @@ function ojn_normalize($s) {
     return trim(preg_replace('/\s+/u', ' ', $s));
 }
 
+function ojn_clean_html($html) {
+    $html = preg_replace('#<(script|style|noscript|iframe|svg)\b[^>]*>.*?</\1>#is', ' ', (string) $html);
+    $html = preg_replace('#<!--.*?-->#s', ' ', $html);
+    return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+}
+
 function ojn_resumen($html, $max = 600) {
-    $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8')));
+    $t = ojn_clean_html($html);
     if (mb_strlen($t, 'UTF-8') <= $max) { return $t; }
     $cut = mb_substr($t, 0, $max, 'UTF-8');
     $pos = mb_strrpos($cut, '. ');
@@ -628,7 +634,7 @@ function ojn_run_bot($manual = false) {
             if (mb_strlen(strip_tags((string) $item['body'])) < 250) {
                 $html = ojn_fetch_page($item['url']);
                 if ($html) {
-                    $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+                    $t = ojn_clean_html($html);
                     if (mb_strlen($t) > mb_strlen(strip_tags((string) $item['body']))) { $item['body'] = $t; }
                 }
             }
