@@ -998,6 +998,8 @@ document.addEventListener("DOMContentLoaded",function(){
         });
     });
 });
+function ojnTick(){document.querySelectorAll(".ojn-hace").forEach(function(el){var ts=parseInt(el.getAttribute("data-ts"),10);if(!ts){return;}var s=Math.max(0,Math.floor(Date.now()/1000)-ts);var t;if(s<60){t="ahora";}else if(s<3600){t="hace "+Math.floor(s/60)+" min";}else if(s<86400){t="hace "+Math.floor(s/3600)+" h";}else{t="hace "+Math.floor(s/86400)+" d";}el.textContent="🕒 "+t;});}
+ojnTick();setInterval(ojnTick,60000);
 </script>';
 }
 
@@ -1023,7 +1025,7 @@ function ojn_badge($tipo) {
 
 function ojn_meta_html($lugar) {
     return '<p class="ojn-meta"><span>&#128205; ' . esc_html($lugar ?: 'Veracruz') . '</span>'
-        . '<span class="ojn-hace">&#128338; hace ' . esc_html(human_time_diff(get_post_time('U', true), time())) . '</span></p>';
+        . '<span class="ojn-hace" data-ts="' . esc_attr(get_post_time('U', true)) . '">&#128338; ' . esc_html(get_the_date('j M Y')) . '</span></p>';
 }
 
 add_shortcode('noticias_hoy', function ($atts) {
@@ -1119,7 +1121,7 @@ add_shortcode('noticias_recientes', function ($atts) {
         $html .= '<li>' . ojn_badge($tipo)
             . '<a href="' . esc_url(get_permalink()) . '">' . esc_html(get_the_title()) . '</a>'
             . '<span class="ojn-meta">&#128205; ' . esc_html($lugar ?: 'Veracruz')
-            . ' · hace ' . esc_html(human_time_diff(get_post_time('U', true), time())) . '</span></li>';
+            . ' · <span class="ojn-hace" data-ts="' . esc_attr(get_post_time('U', true)) . '">&#128338;</span></span></li>';
     }
     wp_reset_postdata();
     return $html . '</ul>';
