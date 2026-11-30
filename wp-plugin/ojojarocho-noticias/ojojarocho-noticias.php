@@ -1016,7 +1016,7 @@ function ojn_badge($tipo) {
 
 function ojn_meta_html($lugar) {
     return '<p class="ojn-meta"><span>&#128205; ' . esc_html($lugar ?: 'Veracruz') . '</span>'
-        . '<span class="ojn-hace">&#128338; hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></p>';
+        . '<span class="ojn-hace">&#128338; hace ' . esc_html(human_time_diff(get_post_time('U', true), time())) . '</span></p>';
 }
 
 add_shortcode('noticias_hoy', function ($atts) {
@@ -1085,10 +1085,6 @@ add_shortcode('noticias_hoy', function ($atts) {
         $grid .= '<a class="ojn-card ojn-tipo-' . esc_attr($it['tipo']) . '" data-tipo="' . esc_attr($it['tipo']) . '" href="' . esc_url($it['url']) . '">';
         if ($it['img']) {
             $grid .= '<div class="ojn-img-wrap"><img src="' . esc_url($it['img']) . '" alt="' . esc_attr($it['title']) . '" width="600" height="340" class="skip-lazy" data-no-lazy="1" data-skip-lazy="1"></div>';
-        } else {
-            $emojis = ojn_tipos();
-            $e = isset($emojis[$it['tipo']]) ? $emojis[$it['tipo']]['emoji'] : '&#128240;';
-            $grid .= '<div class="ojn-ph ojn-ph-' . esc_attr($it['tipo']) . '"><span>' . $e . '</span></div>';
         }
         $grid .= '<div class="ojn-body">' . ojn_badge($it['tipo'])
             . '<h3>' . esc_html($it['title']) . '</h3>'
@@ -1116,7 +1112,7 @@ add_shortcode('noticias_recientes', function ($atts) {
         $html .= '<li>' . ojn_badge($tipo)
             . '<a href="' . esc_url(get_permalink()) . '">' . esc_html(get_the_title()) . '</a>'
             . '<span class="ojn-meta">&#128205; ' . esc_html($lugar ?: 'Veracruz')
-            . ' · hace ' . esc_html(human_time_diff(get_post_time('U', true), current_time('timestamp', true))) . '</span></li>';
+            . ' · hace ' . esc_html(human_time_diff(get_post_time('U', true), time())) . '</span></li>';
     }
     wp_reset_postdata();
     return $html . '</ul>';
