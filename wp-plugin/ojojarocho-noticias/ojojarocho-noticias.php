@@ -689,6 +689,7 @@ function ojn_run_bot($manual = false) {
             if (ojn_seen_has($hash)) { $skipped++; continue; }
             $fuente = ojn_publisher(!empty($item['source']) ? $item['source'] : '', $item['url'], $feed['name']);
             if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { ojn_mark_seen($hash); $skipped++; continue; }
+            if ($cls['tipo'] === 'clima' && preg_match('/pronostic|estara el clima|clima en|por horas|hoy|este (lunes|martes|miercoles|jueves|viernes|sabado|domingo)/i', ojn_normalize($item['title']))) { ojn_mark_seen($hash); $skipped++; continue; }
             $oficial = ojn_is_official($feed['name']) || ojn_is_official($fuente);
             $resumen = ojn_resumen($item['body']);
             $titulo = $cls['emoji'] . ' ' . $item['title'];
