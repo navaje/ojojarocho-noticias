@@ -28,6 +28,14 @@ Al activarse, el plugin programa solo una tarea cada 30 minutos y crea la catego
 3. Abajo verás el **log** de la corrida. Debe decir algo como `publicadas=2 pendientes=1 omitidas=30`.
 4. Ve a **Entradas**: las de vialidad/clima quedan **publicadas**; las de seguridad quedan en **Pendientes** (tú las apruebas).
 
+## Paso 3.5 — Personalizar el diseño (opcional)
+
+En **Noticias bot → Configuración** ahora hay:
+- **Tema de las tarjetas**: Oscuro (default) o Claro (para que combine con tu sitio si es claro).
+- **Color de marca** (selector de color): se usa en el ticker "ÚLTIMA HORA", las insignias activas y los enlaces.
+
+La página `noticias-de-hoy` ya trae ticker de últimas noticias, filtros por tipo (Todas/Seguridad/Vial/Clima/Locales), tarjeta hero con la más reciente y grid de tarjetas con foto. Cada noticia individual muestra insignia, lugar, fecha y caja de "leer la nota original".
+
 ## Paso 4 — La página de noticias en tu sitio
 
 1. **Páginas → Añadir nueva** → título `Noticias de hoy` → en el cuerpo pega: `[noticias_hoy limite="12"]` → **Publicar**.
