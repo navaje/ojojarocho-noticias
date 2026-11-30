@@ -52,6 +52,11 @@ function ojn_feeds() {
         array('name' => 'Google News: vialidad zona centro', 'url' => 'https://news.google.com/rss/search?q=accidente%20OR%20choque%20OR%20volcadura%20OR%20cierre%20carretera%20Veracruz%20Xalapa%20Cardel' . $gn),
         array('name' => 'Google News: nota roja zona', 'url' => 'https://news.google.com/rss/search?q=homicidio%20OR%20balacera%20OR%20asesinato%20OR%20secuestro%20Xalapa%20OR%20Veracruz%20OR%20Cardel%20OR%20Alto%20Lucero' . $gn),
         array('name' => 'Google News: clima Veracruz', 'url' => 'https://news.google.com/rss/search?q=frente%20fr%C3%ADo%20OR%20alerta%20OR%20inundaci%C3%B3n%20OR%20deslave%20OR%20derrumbes%20Veracruz' . $gn),
+        array('name' => 'Google News: norte Veracruz', 'url' => 'https://news.google.com/rss/search?q=Poza%20Rica%20OR%20Tuxpan%20OR%20Mart%C3%ADnez%20de%20la%20Torre%20OR%20Papantla' . $gn),
+        array('name' => 'Google News: Córdoba-Orizaba-Fortín', 'url' => 'https://news.google.com/rss/search?q=C%C3%B3rdoba%20Veracruz%20OR%20Orizaba%20OR%20Fort%C3%ADn%20de%20las%20Hinojosa%20OR%20Huatusco' . $gn),
+        array('name' => 'Google News: sur Veracruz', 'url' => 'https://news.google.com/rss/search?q=Coatzacoalcos%20OR%20Minatitl%C3%A1n%20OR%20Tierra%20Blanca%20OR%20Cosamaloapan%20OR%20Las%20Choapas' . $gn),
+        array('name' => 'Google News: costa sur', 'url' => 'https://news.google.com/rss/search?q=Alvarado%20Veracruz%20OR%20Lerdo%20de%20Tejada%20OR%20Tlalixcoyan%20OR%20Ignacio%20de%20la%20Llave' . $gn),
+        array('name' => 'Google News: carreteras norte', 'url' => 'https://news.google.com/rss/search?q=carretera%20federal%20180%20OR%20carretera%20185%20OR%20carretera%20200%20accidente%20OR%20cierre%20OR%20bloqueo%20Veracruz' . $gn),
     );
 }
 
@@ -164,10 +169,12 @@ function ojn_normalize($s) {
     return trim(preg_replace('/\s+/u', ' ', $s));
 }
 
-function ojn_resumen($html, $max = 280) {
+function ojn_resumen($html, $max = 600) {
     $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8')));
     if (mb_strlen($t, 'UTF-8') <= $max) { return $t; }
     $cut = mb_substr($t, 0, $max, 'UTF-8');
+    $pos = mb_strrpos($cut, '. ');
+    if ($pos !== false && $pos > 120) { return mb_substr($t, 0, $pos + 1, 'UTF-8'); }
     $pos = mb_strrpos($cut, ' ');
     if ($pos !== false) { $cut = mb_substr($cut, 0, $pos, 'UTF-8'); }
     return rtrim($cut, " ,;:") . '…';
@@ -399,7 +406,7 @@ function ojn_wrap_text($text, $px, $maxw, $bold = false) {
     return $lines;
 }
 
-function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $site) {
+function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $site, $resumen = '') {
     if (!function_exists('imagecreatetruecolor')) { return null; }
     $w = 1200; $h = 630;
     $colors = array(
@@ -424,17 +431,21 @@ function ojn_make_card_png($tipo, $label, $lugar, $titulo, $fuente, $fecha, $sit
     $gray = imagecolorallocate($img, 148, 163, 184);
     imagefilledrectangle($img, 0, 0, $w, 86, $dark);
     $badge = mb_strtoupper($label, 'UTF-8');
-    ojn_draw_text($img, $site, 40, 60, 30, $white, true);
-    $bw = ojn_text_width($badge, 36, true) + 40;
-    imagefilledrectangle($img, 40, 112, 40 + $bw, 196, $dark);
-    imagerectangle($img, 40, 112, 40 + $bw, 196, $white);
-    ojn_draw_text($img, $badge, 62, 178, 36, $yellow, true);
-    ojn_draw_text($img, mb_strtoupper((string) ($lugar ?: 'Veracruz'), 'UTF-8'), 40, 286, 56, $yellow, true);
-    $lines = array_slice(ojn_wrap_text($titulo, 32, $w - 80, false), 0, 4);
-    $y = 352;
-    foreach ($lines as $ln) { ojn_draw_text($img, $ln, 40, $y, 32, $white, false); $y += 48; }
-    imagefilledrectangle($img, 0, $h - 70, $w, $h, $dark);
-    ojn_draw_text($img, 'Fuente: ' . $fuente . ' · ' . $fecha . ' · noticia en desarrollo', 40, $h - 28, 22, $gray, false);
+    ojn_draw_text($img, $site, 40, 56, 28, $white, true);
+    $bw = ojn_text_width($badge, 32, true) + 36;
+    imagefilledrectangle($img, 40, 92, 40 + $bw, 162, $dark);
+    imagerectangle($img, 40, 92, 40 + $bw, 162, $white);
+    ojn_draw_text($img, $badge, 58, 148, 32, $yellow, true);
+    ojn_draw_text($img, mb_strtoupper((string) ($lugar ?: 'Veracruz'), 'UTF-8'), 40, 224, 46, $yellow, true);
+    $lines = array_slice(ojn_wrap_text($titulo, 30, $w - 80, false), 0, 4);
+    $y = 272;
+    foreach ($lines as $ln) { ojn_draw_text($img, $ln, 40, $y, 30, $white, false); $y += 42; }
+    if ($resumen !== '') {
+        $rlines = array_slice(ojn_wrap_text($resumen, 22, $w - 80, false), 0, 2);
+        foreach ($rlines as $rl) { ojn_draw_text($img, $rl, 40, $y + 4, 22, $gray, false); $y += 30; }
+    }
+    imagefilledrectangle($img, 0, $h - 54, $w, $h, $dark);
+    ojn_draw_text($img, 'Fuente: ' . $fuente . ' · ' . $fecha . ' · noticia en desarrollo', 40, $h - 22, 20, $gray, false);
     ob_start();
     imagepng($img);
     $bin = ob_get_clean();
@@ -506,12 +517,20 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
     $ig = get_option('ojn_ig_id', '');
     $hashtags = get_option('ojn_hashtags', '#Cardel #Veracruz #Xalapa #NoticiasLocales');
     $msg = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . "\n\n🔗 Leer en ojojarocho.online: " . $post_url . "\n\nFuente: " . $fuente . "\n" . $hashtags;
+    $msg_ig = $emoji . ' ' . $label . ' en ' . $lugar . "\n\n" . $titulo . "\n\n🔗 Link en la bio → ojojarocho.online/noticias-de-hoy\n\nFuente: " . $fuente . "\n" . $hashtags;
     ojn_x_post($msg);
     if (!$page || !$tok) { ojn_log('Facebook deshabilitado (faltan FB_PAGE_ID / token)'); return; }
-    $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/feed', array(
-        'timeout' => 30,
-        'body' => array('message' => $msg, 'link' => $post_url, 'access_token' => $tok),
-    ));
+    if ($image_url) {
+        $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/photos', array(
+            'timeout' => 40,
+            'body' => array('url' => $image_url, 'caption' => $msg, 'access_token' => $tok),
+        ));
+    } else {
+        $r = wp_remote_post('https://graph.facebook.com/v21.0/' . $page . '/feed', array(
+            'timeout' => 30,
+            'body' => array('message' => $msg, 'link' => $post_url, 'access_token' => $tok),
+        ));
+    }
     if (is_wp_error($r)) {
         ojn_log('Error FB: ' . $r->get_error_message());
     } else {
@@ -522,7 +541,7 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
     if ($ig && $image_url) {
         $r1 = wp_remote_post('https://graph.facebook.com/v21.0/' . $ig . '/media', array(
             'timeout' => 30,
-            'body' => array('image_url' => $image_url, 'caption' => $msg, 'access_token' => $tok),
+            'body' => array('image_url' => $image_url, 'caption' => $msg_ig, 'access_token' => $tok),
         ));
         $j1 = json_decode(wp_remote_retrieve_body($r1), true);
         if (!empty($j1['id'])) {
@@ -615,7 +634,7 @@ function ojn_run_bot($manual = false) {
                 }
             }
             if (!$media) {
-                $png = ojn_make_card_png($cls['tipo'], $cls['label'], $cls['lugar'], $item['title'], $fuente, $fecha, $site);
+                $png = ojn_make_card_png($cls['tipo'], $cls['label'], $cls['lugar'], $item['title'], $fuente, $fecha, $site, $resumen);
                 if ($png) {
                     $media = ojn_upload_card($png, $titulo);
                     if ($media && !empty($media['id'])) { set_post_thumbnail($post_id, $media['id']); }
