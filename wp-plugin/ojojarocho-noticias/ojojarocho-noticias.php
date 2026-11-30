@@ -57,6 +57,12 @@ function ojn_feeds() {
         array('name' => 'Google News: sur Veracruz', 'url' => 'https://news.google.com/rss/search?q=Coatzacoalcos%20OR%20Minatitl%C3%A1n%20OR%20Tierra%20Blanca%20OR%20Cosamaloapan%20OR%20Las%20Choapas' . $gn),
         array('name' => 'Google News: costa sur', 'url' => 'https://news.google.com/rss/search?q=Alvarado%20Veracruz%20OR%20Lerdo%20de%20Tejada%20OR%20Tlalixcoyan%20OR%20Ignacio%20de%20la%20Llave' . $gn),
         array('name' => 'Google News: carreteras norte', 'url' => 'https://news.google.com/rss/search?q=carretera%20federal%20180%20OR%20carretera%20185%20OR%20carretera%20200%20accidente%20OR%20cierre%20OR%20bloqueo%20Veracruz' . $gn),
+        array('name' => 'Bing News: Cardel', 'url' => 'https://www.bing.com/news/search?q=Cardel+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: alrededores Cardel', 'url' => 'https://www.bing.com/news/search?q=Alto+Lucero+OR+La+Antigua+OR+Puente+Nacional+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: carretera Xalapa-Veracruz', 'url' => 'https://www.bing.com/news/search?q=carretera+Xalapa+Veracruz+accidente+OR+cierre+OR+bloqueo&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: nota roja zona', 'url' => 'https://www.bing.com/news/search?q=homicidio+OR+balacera+Xalapa+OR+Veracruz+OR+Cardel&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: Xalapa', 'url' => 'https://www.bing.com/news/search?q=Xalapa+Veracruz&format=rss&hl=es-MX&gl=MX&cc=MX'),
+        array('name' => 'Bing News: Veracruz puerto', 'url' => 'https://www.bing.com/news/search?q=Veracruz+puerto+OR+Boca+del+R%C3%ADo&format=rss&hl=es-MX&gl=MX&cc=MX'),
     );
 }
 
@@ -580,18 +586,21 @@ function ojn_run_bot($manual = false) {
     foreach (ojn_feeds() as $feed) {
         if ($enabled !== null && empty($enabled[$feed['name']])) { continue; }
         $ck = 'ojn_fx_' . md5($feed['url']);
+        $items = array();
         $xmlstr = get_transient($ck);
-        if ($xmlstr !== false && $xmlstr !== null && $xmlstr !== '') {
-            ojn_log('Feed cacheado (<25 min): ' . $feed['name']);
-        } else {
+        if ($xmlstr) {
+            $items = ojn_parse_feed($xmlstr);
+            if ($items) { ojn_log('Feed cacheado (<25 min): ' . $feed['name']); }
+        }
+        if (!$items) {
             $xmlstr = ojn_fetch($feed['url']);
-            if ($xmlstr !== null) {
+            if ($xmlstr === null) { ojn_log('Feed falló: ' . $feed['name']); continue; }
+            $items = ojn_parse_feed($xmlstr);
+            if ($items) {
                 set_transient($ck, $xmlstr, 25 * MINUTE_IN_SECONDS);
-                usleep(1500000);
+                usleep(1200000);
             }
         }
-        if ($xmlstr === null) { ojn_log('Feed falló: ' . $feed['name']); continue; }
-        $items = ojn_parse_feed($xmlstr);
         if (!$items) { ojn_log('Feed sin entradas: ' . $feed['name']); continue; }
         foreach ($items as $item) {
             if ($published + $pending >= $max_total) { break 2; }
@@ -710,6 +719,10 @@ function ojn_admin_page() {
         $r = ojn_run_bot(true);
         echo '<div class="notice notice-success"><p><strong>Ejecutado:</strong> ' . esc_html($r['msg']) . '</p></div>';
     }
+    if (isset($_POST['ojn_clear']) && check_admin_referer('ojn_clear')) {
+        delete_option('ojn_seen');
+        echo '<div class="notice notice-warning"><p>Se limpió el registro de "ya vistas". La próxima corrida republicará las últimas noticias (después borra las repetidas en Entradas → Papelera).</p></div>';
+    }
     if (isset($_POST['ojn_test']) && check_admin_referer('ojn_test')) {
         $img = null;
         $tq = new WP_Query(array(
@@ -766,7 +779,11 @@ function ojn_admin_page() {
     echo '<form method="post">';
     wp_nonce_field('ojn_run');
     echo '<input type="hidden" name="ojn_run" value="1">';
-    echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button></p>';
+    echo '<p><button class="button button-primary">Buscar noticias y publicar ahora</button>';
+    echo ' <form method="post" style="display:inline-block;margin-left:8px">';
+    wp_nonce_field('ojn_clear');
+    echo '<input type="hidden" name="ojn_clear" value="1">';
+    echo '<button class="button">Limpiar "ya vistas" (republicar últimas)</button></form></p>';
     echo '</form>';
 
     echo '<h2>&#128248; Probar redes sociales</h2>';
