@@ -640,7 +640,7 @@ function ojn_run_bot($manual = false) {
             }
             $cls = ojn_classify($item['title'], $item['body']);
             if (!$cls['local']) { $skipped++; continue; }
-            $hash = sha1(ojn_normalize($item['url'] ? $item['url'] : $item['title']));
+            $hash = sha1(ojn_normalize($item['title']));
             if (ojn_seen_has($hash)) { $skipped++; continue; }
             $fuente = !empty($item['source']) ? $item['source'] : $feed['name'];
             if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { ojn_mark_seen($hash); $skipped++; continue; }
