@@ -118,7 +118,7 @@ function ojn_tipos() {
         ),
         'vialidad' => array(
             'label' => 'Alerta vial', 'emoji' => '🚧',
-            'keywords' => array('accidente','choque','carambola','volcadura','volcado','atropellado','lesionado','cierre de circulacion','carretera cerrada','via cerrada','cierre vehicular','bloqueo','manifestacion en carretera','trafico','transito','congestion vial','derrumbes','deslizamiento','socavon','bache','puente danado','vialidad','carretera','autopista','km '),
+            'keywords' => array('accidente','choque','carambola','volcadura','volcado','atropellado','lesionado','cierre de circulacion','carretera cerrada','via cerrada','cierre vehicular','bloqueo','manifestacion en carretera','trafico','transito','congestion vial','derrumbes','deslizamiento','socavon','bache','puente danado','vialidad','carretera','carretero','autopista','sale del camino','sale de la carretera','km '),
         ),
         'clima' => array(
             'label' => 'Clima', 'emoji' => '⛈️',
@@ -577,6 +577,19 @@ function ojn_social_crosspost($emoji, $label, $lugar, $titulo, $post_url, $fuent
     }
 }
 
+function ojn_fetch_page($url) {
+    $r = wp_remote_get($url, array(
+        'timeout' => 10,
+        'redirection' => 5,
+        'sslverify' => false,
+        'headers' => array('User-Agent' => 'Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0'),
+    ));
+    if (is_wp_error($r)) { return null; }
+    $code = (int) wp_remote_retrieve_response_code($r);
+    if ($code < 200 || $code >= 400) { return null; }
+    return wp_remote_retrieve_body($r);
+}
+
 function ojn_run_bot($manual = false) {
     $max_total = 10;
     $published = 0; $pending = 0; $skipped = 0;
@@ -584,6 +597,8 @@ function ojn_run_bot($manual = false) {
     $enabled = get_option('ojn_feeds_enabled', null);
     $site = parse_url(home_url(), PHP_URL_HOST);
     $fecha = current_time('d M Y · H:i');
+    $tf = ojn_fonts();
+    ojn_log('Fuente TTF: ' . ($tf[0] ? 'sí (' . basename($tf[0]) . ')' : 'no, texto escalado'));
     foreach (ojn_feeds() as $feed) {
         if ($enabled !== null && empty($enabled[$feed['name']])) { continue; }
         $ck = 'ojn_fx_' . md5($feed['url']);
@@ -605,12 +620,23 @@ function ojn_run_bot($manual = false) {
         if (!$items) { ojn_log('Feed sin entradas: ' . $feed['name']); continue; }
         foreach ($items as $item) {
             if ($published + $pending >= $max_total) { break 2; }
+            if (!empty($item['published'])) {
+                $ts = strtotime($item['published']);
+                if ($ts !== false && $ts < time() - 48 * 3600) { $skipped++; continue; }
+            }
+            if (mb_strlen(strip_tags((string) $item['body'])) < 250) {
+                $html = ojn_fetch_page($item['url']);
+                if ($html) {
+                    $t = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
+                    if (mb_strlen($t) > mb_strlen(strip_tags((string) $item['body']))) { $item['body'] = $t; }
+                }
+            }
             $cls = ojn_classify($item['title'], $item['body']);
             if (!$cls['local']) { $skipped++; continue; }
             $hash = sha1(ojn_normalize($item['url'] ? $item['url'] : $item['title']));
             if (ojn_seen_has($hash)) { $skipped++; continue; }
             $fuente = !empty($item['source']) ? $item['source'] : $feed['name'];
-            if (preg_match('/accuweather|weather\.com|elclima/i', $fuente)) { ojn_mark_seen($hash); $skipped++; continue; }
+            if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { ojn_mark_seen($hash); $skipped++; continue; }
             $oficial = ojn_is_official($feed['name']) || ojn_is_official($fuente);
             $resumen = ojn_resumen($item['body']);
             $titulo = $cls['emoji'] . ' ' . $item['title'];
