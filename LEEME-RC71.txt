@@ -1,0 +1,22 @@
+RC71 — Modo agregador (híbrido): todas las noticias locales se publican
+Base: RC70. No cambian fuentes, clima, Reels, tarjetas, push ni diseño; solo se desbloquea la publicación.
+
+QUÉ CAMBIÓ
+- Nuevo "modo agregador", ACTIVADO POR DEFECTO (opción "ojc_agregador"; casilla en el panel web y en el panel de pruebas).
+- El filtro "Caso sensible o datos personales" y el de "Negación, duda o cambio de estado" YA NO RECHAZAN noticias: la nota roja (homicidios, balaceras, desapariciones, etc.) se publica como cualquier otra.
+- Las noticias que antes exigían encajar en una plantilla editorial ("Titular sin acción...", "Sin relación clara...", "Hechos insuficientes") se publican con su TITULAR ORIGINAL + resumen corto (máx. 320 caracteres) + enlace a la fuente original. Las plantillas siguen usándose cuando aplican, pero ya no son requisito.
+- Se elimina la reescritura de noticias sensibles ("fichas prudentes" con texto enlatado): se conserva el titular del medio original con su crédito y enlace.
+- Las referencias que quedaron "en revisión" por esos motivos se reintentan de inmediato en el próximo ciclo (sin pausa de 6 horas).
+- El perfil web (producción) acepta las noticias agregadas: fuera el veto "Texto sensible sin ficha validada" y la "Restricción editorial" del ensayo.
+
+QUÉ SE CONSERVA
+- Solo noticias con lugar reconocido de Veracruz y la región. Antigüedad máx. 24 h, anti-duplicados, tope de 6 altas ordinarias por ciclo.
+- Exclusiones de opinión/publicidad y pronósticos externos de clima (el clima sigue siendo del SMN).
+- Sin fotos de terceros: tarjeta propia + enlace a la fuente con rel="noopener nofollow".
+- Todo lo demás del RC70: push OneSignal, Facebook/Instagram/X, Reels, tarjetas, clima regional, panel.
+
+ARCHIVOS MODIFICADOS (5): core/editorial.php, core/cycle.php, core/web53.php, core/social-local.php, core/admin.php (+ bump de versión a 4.0.0-rc.71 en ojojarocho-informa-beta.php).
+
+CÓMO APAGARLO: desmarca "Modo agregador" en el panel y guarda; vuelve al comportamiento estricto del RC70 sin reinstalar.
+
+INSTALACIÓN: reemplaza la carpeta del plugin con la de Ojo_Jarocho_Informa_V4_RC71.zip (misma estructura del RC70).
