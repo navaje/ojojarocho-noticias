@@ -38,9 +38,10 @@ Si falta ese archivo, el canal se desactiva aunque el App ID y la clave sigan co
    ```
 
 6. Recarga **Ojo Jarocho Web**. El inventario debe mostrar `Worker original local · Compatible con V3.38` y el canal debe mostrar `Categorías elegidas en /alertas/`.
-7. Si deseas reanudar los envíos, revisa la audiencia, marca OneSignal y las autorizaciones solicitadas, y guarda. No compartas el App ID, la clave REST ni tokens en el panel, el repositorio o por mensajes.
+7. Comprueba que **Fuentes con redacción local** conserve su contenido. Si aparece `[]`, no pulses **Habilitar**, **Detener** ni guardes el formulario: recupera primero la opción `ojc53_web` desde una copia de base de datos anterior.
+8. Solo después de recuperar y revisar la configuración, decide si deseas reanudar los envíos. No compartas el App ID, la clave REST ni tokens en el panel, el repositorio o por mensajes.
 
-**No actives el plugin anterior `Ojo Jarocho Noticias` mientras uses el perfil web V4.** El perfil V4 está diseñado para funcionar con ese plugin inactivo; solo necesita conservar este worker en su carpeta. El ZIP completo `ojojarocho-noticias-plugin.zip` también incluye el worker para instalaciones nuevas.
+**No uses `ojojarocho-noticias-plugin.zip` para este procedimiento ni actives el plugin anterior `Ojo Jarocho Noticias` mientras uses el perfil web V4.** Tampoco desactives o reactives V4 para instalar el worker. El paquete RC70 versionado en este repositorio elimina `ojc53_web` al desactivarse; esa opción contiene fuentes, redacción, clima, Reels y autorizaciones. Un respaldo de solo archivos no puede recuperar una opción borrada de la base de datos.
 
 ## Comprobación local del paquete
 
