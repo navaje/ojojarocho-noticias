@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ojo Jarocho Noticias
  * Description: Bot de noticias locales de Veracruz (Cardel, Xalapa, Puerto) dentro de WordPress. Lee RSS cada 30 min (WP-Cron), filtra por zona, clasifica, publica en la categoria "Noticias locales" con tarjeta propia, y cross-postea a Facebook/Instagram/X. No requiere terminal ni SSH. Shortcodes: [noticias_hoy limite="12"] y [noticias_recientes n="5"].
- * Version: 3.12.2
+ * Version: 3.13.0
  * Requires at least: 5.5
  * Requires PHP: 7.4
  * Author: ojojarocho.online
@@ -44,6 +44,9 @@ add_action('init', function () {
 function ojn_feeds() {
     $gn = '?hl=es-419&gl=MX&ceid=MX:es-419';
     return array(
+        array('name' => 'Notiver Sucesos (alta prioridad)', 'url' => 'https://www.notiver.com/sucesos/rss/', 'publisher' => 'Notiver'),
+        array('name' => 'Notiver Sucesos feed alt', 'url' => 'https://www.notiver.com/sucesos/feed/', 'publisher' => 'Notiver'),
+        array('name' => 'Google News: Notiver sucesos', 'url' => 'https://news.google.com/rss/search?q=site%3Anotiver.com%20sucesos%20Veracruz' . $gn),
         array('name' => 'Palabras Claras (Veracruz)', 'url' => 'https://palabrasclaras.mx/feed/', 'publisher' => 'Palabras Claras'),
         array('name' => 'AVC Noticias (RSS directo)', 'url' => 'https://avcnoticias.com.mx/feed/', 'publisher' => 'AVC Noticias'),
         array('name' => 'Google News: Cardel', 'url' => 'https://news.google.com/rss/search?q=Cardel%20Veracruz&hl=es-419&gl=MX&ceid=MX:es-419'),
@@ -708,6 +711,8 @@ function ojn_import_news($manual) {
             $cls = ojn_classify($item['title'], $body);
             if (!$cls['local']) { $skipped++; continue; }
             if (preg_match('/accuweather|weather\.com|elclima|spaceref/i', $fuente)) { $skipped++; continue; }
+            $fuente_host = strtolower((string) wp_parse_url($article_url, PHP_URL_HOST));
+            if (preg_match('/billieparkernoticias/i', $fuente_host) || preg_match('/billie\s*parker/i', ojn_normalize($fuente))) { $skipped++; continue; }
             if ($cls['tipo'] === 'clima' && preg_match('/pronostic|estara el clima|clima en|por horas|hoy|este (lunes|martes|miercoles|jueves|viernes|sabado|domingo)/i', ojn_normalize($item['title']))) { $skipped++; continue; }
             if (get_posts(array('post_type' => 'post', 'post_status' => array('publish', 'pending', 'draft', 'private', 'future', 'trash'),
                 'fields' => 'ids', 'numberposts' => 1, 'meta_key' => '_oj_articulo_key', 'meta_value' => $url_key))) {
