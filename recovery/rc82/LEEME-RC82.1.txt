@@ -1,0 +1,33 @@
+OJO JAROCHO INFORMA · V4 EDICIÓN WEB RC82.1
+============================================
+
+CORRECCIÓN: PROTECCIÓN DE CONFIGURACIÓN
+----------------------------------------
+El archivo principal RC82 eliminaba la opción ojc53_web al
+desactivar el plugin y la reemplazaba por [] al reactivar.
+RC82.1 conserva la configuración en ambos casos. Solo crea []
+cuando la opción no existe.
+
+IMPORTANTE: este parche NO recupera una configuración que ya
+fue borrada. La recuperación de fuentes y redacción se prepara
+por separado y debe revisarse antes de guardar o habilitar.
+
+INSTALACIÓN DEL PARCHE
+----------------------
+1. Conserva un respaldo de archivos y de base de datos.
+2. No desactives el plugin para aplicar el parche.
+3. Sobre una instalación RC82 completa, extrae
+   ojojarocho-rc82.1-config-guard.zip en wp-content/plugins/.
+   Solo reemplaza:
+   ojojarocho-informa-beta/ojojarocho-informa-beta.php
+4. En WordPress → Plugins, comprueba que el plugin V4 identifique
+   la versión 4.0.0-rc.82.1.
+
+El ZIP no incluye la carpeta core/ ni otros archivos del plugin.
+No lo uses como instalador completo.
+
+VERIFICACIÓN
+------------
+- tests/test_rc82_config_guard.py: comprobaciones estáticas.
+- recovery/rc82/tests/config_guard_test.php: prueba de comportamiento
+  con WordPress simulado; requiere PHP 7.4 o superior.

@@ -1,0 +1,18 @@
+{
+    "www.notiver.com": {
+        "feed": "https://www.notiver.com/sucesos/rss/",
+        "article": false
+    },
+    "veracruzmunicipio.gob.mx": {
+        "feed": "https://veracruzmunicipio.gob.mx/feed/",
+        "article": false
+    },
+    "palabrasclaras.mx": {
+        "feed": "https://palabrasclaras.mx/feed/",
+        "article": true
+    },
+    "e-veracruz.mx": {
+        "feed": "https://e-veracruz.mx/sitemap-news.xml",
+        "article": true
+    }
+}
