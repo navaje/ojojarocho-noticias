@@ -14,6 +14,7 @@ class TestRC82Recovery(unittest.TestCase):
         cls.manifest = json.loads((ROOT / "fuentes-recuperacion.json").read_text(encoding="utf-8"))
         cls.defaults = (ROOT / "reference/core/defaults.php").read_text(encoding="utf-8")
         cls.web53 = (ROOT / "reference/core/web53.php").read_text(encoding="utf-8")
+        cls.guide = (ROOT / "RECUPERACION.md").read_text(encoding="utf-8")
 
     def test_expected_sources(self):
         self.assertEqual(set(self.manifest), {
@@ -60,6 +61,11 @@ class TestRC82Recovery(unittest.TestCase):
         self.assertIn("$c['enabled']=!empty($p['confirmed']);", self.web53)
         self.assertIn("Fuentes guardadas (", self.web53)
         self.assertIn("pero NO habilitado: falta marcar la casilla de confirmación final.", self.web53)
+
+    def test_guide_has_immediate_stop_recovery(self):
+        self.assertIn("Si arriba aparece **«Habilitada»**", self.guide)
+        self.assertIn("pulsa inmediatamente **«Detener publicación y envíos»**", self.guide)
+        self.assertIn("La detención conserva las fuentes guardadas.", self.guide)
 
 
 if __name__ == "__main__":

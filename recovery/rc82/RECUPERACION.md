@@ -51,7 +51,8 @@ Copia el contenido de [`fuentes-recuperacion.json`](fuentes-recuperacion.json):
 6. Deja desmarcada la casilla final que comienza **«Confirmo la revisión de las fuentes…»**.
 7. Pulsa una sola vez **«Habilitar web y canales seleccionados»**. Aunque el botón tiene ese nombre, el código RC82 guarda las fuentes con `enabled = false` cuando la casilla final está desmarcada.
 8. El resultado esperado es: **«Fuentes guardadas (4), pero NO habilitado: falta marcar la casilla de confirmación final»**. También debe seguir diciendo **«Publicación automática · Detenida»**.
-9. Si aparece cualquier otro mensaje, fuentes descartadas o una cantidad distinta de 4, no reintentes ni marques la confirmación final. Conserva la captura y revísala antes de continuar.
+9. Si arriba aparece **«Habilitada»** por cualquier motivo, pulsa inmediatamente **«Detener publicación y envíos»**, sin marcar canales. Recarga y confirma que vuelva a decir **«Detenida»**. La detención conserva las fuentes guardadas.
+10. Si aparecen fuentes descartadas, una cantidad distinta de 4 o las fuentes desaparecen después de detener, no reintentes ni marques la confirmación final. Conserva la captura y revísala antes de continuar.
 
 ## Después de recuperar
 
