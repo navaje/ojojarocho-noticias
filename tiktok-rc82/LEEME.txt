@@ -35,6 +35,10 @@ deja la carga automática apagada, descarga y revisa un MP4 y confirma esa
 edición antes de enviarla. Usa Actualizar estados de borradores hasta obtener
 enviada (SEND_TO_USER_INBOX). No publiques contenido real en la prueba técnica.
 
+Si existe un error con publish_id, Actualizar estados también consulta ese error
+sin crear otra subida. El panel muestra downloaded_bytes, tamaño local y log_id
+para diagnosticar la descarga. No incluye tokens ni credenciales.
+
 ETAPA B · PARCHE COMPLETO SOLO DESPUÉS DE LA PRUEBA
 ---------------------------------------------------
 Archivo: ojojarocho-tiktok-drafts-rc82.1.zip

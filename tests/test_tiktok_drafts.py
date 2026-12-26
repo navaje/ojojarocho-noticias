@@ -95,6 +95,15 @@ class TestTikTokDrafts(unittest.TestCase):
         self.assertIn("$polled<3", self.module)
         self.assertIn("v_inbox_", self.module)
 
+    def test_failure_diagnostics_do_not_require_a_new_upload(self):
+        poll = self.function_body(self.module, "ojc77_poll", "ojc77_cycle")
+        for expected in ("downloaded_bytes", "log_id", "descargados"):
+            self.assertIn(expected, poll)
+        action = self.function_body(self.module, "ojc77_poll_action", "ojc77_panel")
+        self.assertIn("['pendiente','error']", action)
+        self.assertIn("!empty($r['publish_id'])", action)
+        self.assertNotIn("ojc77_upload(", action)
+
     def test_signed_asset_validation_and_range_support(self):
         asset = self.function_body(self.module, "ojc77_asset", "ojc77_stream")
         for expected in ("is_ssl", "hash_equals", "expires", "binding", "ojc77_variant", "ojc77_ready"):

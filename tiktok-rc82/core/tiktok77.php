@@ -34,7 +34,7 @@ function ojc77_variant($id,$verify=false){
     if(isset($m['job55'])&&$m['job55']!==hash_file('sha256',$d.'/job.json'))return null;
     $length=$m['duration']??0;
     if(!is_numeric($length)||$length>180||$length<3||abs((float)($m['fps']??0)-24)>0.1)return null;
-    return ['file'=>$file,'job'=>$j,'seconds'=>$length];
+    return ['file'=>$file,'job'=>$j,'seconds'=>$length,'bytes'=>filesize($file)];
 }
 function ojc77_caption($job){
     return ojc55_caption($job,'instagram');
@@ -45,9 +45,13 @@ function ojc77_slot($edition){
 function ojc77_sig($key,$r){
     return hash_hmac('sha256',$key.'|'.$r['hash'].'|'.$r['expires'],wp_salt('auth'));
 }
-function ojc77_log($edition,$state,$http=0,$code=''){
+function ojc77_log($edition,$state,$http=0,$code='',$details=[]){
     $code=preg_replace('/[^a-z0-9_.-]/i','',substr((string)$code,0,80));
     $line=wp_date('d/m H:i',time(),new DateTimeZone('America/Mexico_City')).' · tiktok · '.$edition.' · '.$state.' · HTTP '.(int)$http.($code?' · '.$code:'');
+    foreach($details as $key=>$value){
+        $key=preg_replace('/[^a-z0-9_]/i','',(string)$key);$value=preg_replace('/[^a-z0-9_.-]/i','',(string)$value);
+        if($key&&$value!=='')$line.=' · '.$key.'='.$value;
+    }
     $log=(array)get_option('ojc77_log',[]);array_unshift($log,$line);
     ojc_write('ojc77_log',array_slice($log,0,30));
     return $line;
@@ -206,7 +210,7 @@ function ojc77_upload($edition,$manual=false){
     $attempts=is_array($old)?(int)($old['attempts']??0)+1:1;
     if($attempts>3)return 'Reintentos agotados para esta edición';
     $r=['identity'=>ojc_identity(),'edition'=>$edition,'binding'=>$c['binding'],'state'=>'cargando','hash'=>$hash,
-        'expires'=>time()+3600,'attempts'=>$attempts,'at'=>time(),'updated'=>time()];
+        'file_bytes'=>$v['bytes'],'expires'=>time()+3600,'attempts'=>$attempts,'at'=>time(),'updated'=>time()];
     $written=is_array($old)?ojc_write($slot,$r):add_option($slot,$r,'',false);
     if(!$written)return 'No se pudo reservar la edición';
     ojc77_track($slot,$edition);
@@ -237,16 +241,22 @@ function ojc77_upload_action(){
 function ojc77_poll($slot,$r){
     $t=ojc77_refresh();if(!$t)return 'Sesión TikTok expirada';
     [$http,$reply]=ojc77_request('/v2/post/publish/status/fetch/',$t['access_token'],['publish_id'=>$r['publish_id']]);
-    $status=$reply['data']['status']??'';$previous=$r['state'];
+    $data=is_array($reply['data']??null)?$reply['data']:[];$error=is_array($reply['error']??null)?$reply['error']:[];
+    $status=$data['status']??'';$previous=$r['state'];
     if($http>=400&&$http!==429)$r['state']='error';
     elseif($status==='SEND_TO_USER_INBOX')$r['state']='enviada';
     elseif($status==='PUBLISH_COMPLETE')$r['state']='publicado';
     elseif($status==='FAILED')$r['state']='error';
     else $r['state']='pendiente';
-    $r['http']=$http;$r['updated']=time();$r['code']=$reply['data']['fail_reason']??$reply['error']['code']??'';
+    $r['http']=$http;$r['updated']=time();$r['code']=$data['fail_reason']??$error['code']??'';
+    $r['status']=is_string($status)?preg_replace('/[^a-z0-9_]/i','',substr($status,0,40)):'';
+    $r['downloaded_bytes']=isset($data['downloaded_bytes'])&&is_numeric($data['downloaded_bytes'])?(int)$data['downloaded_bytes']:null;
+    $r['log_id']=isset($error['log_id'])&&is_string($error['log_id'])?preg_replace('/[^a-z0-9]/i','',substr($error['log_id'],0,80)):'';
     if(!ojc_write($slot,$r))throw new RuntimeException('No se confirmó el estado TikTok');
-    if($previous!==$r['state'])ojc77_log($r['edition'],$r['state'],$http,$r['code']);
-    return $r['edition'].' · '.$r['state'].' · HTTP '.$http;
+    if($previous!==$r['state']||$r['state']==='error')ojc77_log($r['edition'],$r['state'],$http,$r['code'],['descargados'=>$r['downloaded_bytes']??'','log'=>$r['log_id']]);
+    $message=$r['edition'].' · '.$r['state'].' · HTTP '.$http;
+    if($r['downloaded_bytes']!==null)$message.=' · descargados='.$r['downloaded_bytes'];
+    return $message;
 }
 function ojc77_cycle(){
     if(!ojc53_running())return 'TikTok · motor detenido';
@@ -316,7 +326,7 @@ function ojc77_poll_action(){
     $out=[];$n=0;
     foreach(ojc77_index()['slots'] as $slot=>$edition){
         $r=get_option($slot,[]);
-        if(($r['state']??'')==='pendiente'&&!empty($r['publish_id'])&&$n<3){$out[]=ojc77_poll($slot,$r);$n++;}
+        if(in_array($r['state']??'', ['pendiente','error'],true)&&!empty($r['publish_id'])&&$n<3){$out[]=ojc77_poll($slot,$r);$n++;}
     }
     ojc77_back($out?implode(' / ',$out):'TikTok · sin borradores pendientes');
 }
@@ -349,7 +359,9 @@ function ojc77_panel(){
         $edition=basename($job);$v=ojc77_variant($edition,true);
         if(!$v)continue;$caption=ojc77_caption($v['job']);if(!$caption)continue;
         $slot=ojc77_slot($edition);$r=get_option($slot,[]);
-        echo '<details><summary>'.esc_html($edition.' · '.$v['seconds'].' s · '.($r['state']??'sin enviar')).'</summary>';
+        echo '<details><summary>'.esc_html($edition.' · '.$v['seconds'].' s · '.$v['bytes'].' bytes · '.($r['state']??'sin enviar')).'</summary>';
+        if(isset($r['downloaded_bytes']))echo '<p>TikTok descargó <strong>'.(int)$r['downloaded_bytes'].'</strong> de '.(int)$v['bytes'].' bytes locales.</p>';
+        if(!empty($r['log_id']))echo '<p>Log TikTok: <code>'.esc_html($r['log_id']).'</code></p>';
         echo '<pre style="white-space:pre-wrap">'.esc_html($caption).'</pre>';
         $url=wp_nonce_url(admin_url('admin-post.php?action=ojc54_download&edition='.$edition),'ojc54_'.$edition);
         echo '<p><a href="'.esc_url($url).'">Descargar MP4 para revisar</a></p>';

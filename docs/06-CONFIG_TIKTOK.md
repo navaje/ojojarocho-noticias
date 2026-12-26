@@ -65,6 +65,8 @@ define('OJ4_WEB_TIKTOK_CLIENT_SECRET','AQUI_EL_CLIENT_SECRET_SANDBOX');
 7. Pulsa **Actualizar estados de borradores**. El estado debe pasar de `pendiente` a `enviada` cuando TikTok devuelve `SEND_TO_USER_INBOX`.
 8. Abre la bandeja de TikTok y comprueba que el borrador se puede reproducir y editar. **No publiques contenido real durante esta prueba técnica.**
 
+Si una carga queda en `error` pero tiene `publish_id`, **Actualizar estados de borradores** también puede consultar ese error existente sin crear otra subida. El panel muestra `downloaded_bytes` junto al tamaño del MP4 local y el `log_id` de TikTok para distinguir una descarga incompleta de un fallo posterior. Estos datos no incluyen tokens ni credenciales.
+
 Después, solamente si decides hacer la demostración completa para App Review, el creador puede publicar manualmente y el estado siguiente será `publicado` al consultar `PUBLISH_COMPLETE`.
 
 Para desconectar, usa **Desconectar TikTok** y revoca también el acceso desde la cuenta TikTok. No actives la carga automática en esta etapa.
@@ -114,6 +116,8 @@ Oculta Client secret, tokens, datos personales y cualquier información sensible
 | `spam_risk_too_many_pending_share` | Revisar o descartar borradores en TikTok y esperar a que se libere el límite. |
 | `access_token_invalid` | Revisar la renovación y repetir OAuth si el refresh token expiró. |
 | `rate_limit_exceeded` | Esperar; no reintentar de inmediato. |
+| `internal` | TikTok lo marca como reintentable. Consultar `downloaded_bytes` y `log_id` antes de otro intento manual. |
+| `video_pull_failed` | Revisar acceso público, redirecciones, rangos HTTP y límites de ancho de banda de la URL firmada. |
 | HTTP 0 o respuesta ambigua | Revisar historial y bandeja antes de reintentar para evitar duplicados. |
 
 ## 9. Verificación automatizada
