@@ -1,0 +1,36 @@
+OJO JAROCHO · TIKTOK DRAFTS RC77
+================================
+
+Integración aditiva para RC82.1: envía ediciones de noticias y clima como
+borradores a la bandeja de TikTok. No usa Direct Post ni publica automáticamente.
+
+INSTALACIÓN
+-----------
+1. Respalda archivos y base de datos.
+2. No desactives el plugin.
+3. Extrae ojojarocho-tiktok-drafts-rc82.1.zip en wp-content/plugins/.
+   Solo reemplaza o agrega los cinco archivos indicados en docs/06-CONFIG_TIKTOK.md.
+4. En Plugins confirma la versión 4.0.0-rc.82.1-tiktok77.
+
+CONFIGURACIÓN
+-------------
+En wp-config.php, antes de wp-settings.php:
+
+define('OJ4_WEB_TIKTOK_CLIENT_KEY','AQUI_LA_CLIENT_KEY');
+define('OJ4_WEB_TIKTOK_CLIENT_SECRET','AQUI_EL_CLIENT_SECRET');
+
+No compartas esos valores. Después abre Ojo Jarocho Web → TikTok · borradores
+RC77 y pulsa Autorizar cuenta TikTok. La página tiktok-oauth debe existir.
+
+Los borradores y la carga automática nacen desactivados. Primero prueba una
+carga manual con confirmación. TikTok exige máximo 5 borradores pendientes
+por 24 horas y videos compatibles de 3 a 180 segundos en esta integración.
+
+VERIFICACIÓN
+------------
+python -m unittest discover -s tests -v
+php tiktok-rc82/tests/tiktok77_test.php
+unzip -t tiktok-rc82/ojojarocho-tiktok-drafts-rc82.1.zip
+
+La prueba PHP usa HTTP simulado, requiere PHP 7.4+ y no contacta a TikTok.
+Consulta docs/06-CONFIG_TIKTOK.md para Sandbox, App Review y solución de errores.

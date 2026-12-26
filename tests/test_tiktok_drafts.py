@@ -1,0 +1,138 @@
+import re
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+
+
+REPO = Path(__file__).resolve().parents[1]
+ROOT = REPO / "tiktok-rc82"
+
+
+class TestTikTokDrafts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = (ROOT / "core/tiktok77.php").read_text(encoding="utf-8")
+        cls.main = (ROOT / "ojojarocho-informa-beta.php").read_text(encoding="utf-8")
+        cls.video = (ROOT / "core/video54.php").read_text(encoding="utf-8")
+        cls.cycle = (ROOT / "core/cycle.php").read_text(encoding="utf-8")
+        cls.web53 = (ROOT / "core/web53.php").read_text(encoding="utf-8")
+
+    def function_body(self, source, name, next_name):
+        start = source.index("function " + name)
+        end = source.index("function " + next_name, start)
+        return source[start:end]
+
+    def test_main_preserves_config_guard_and_loads_module(self):
+        self.assertIn("get_option('ojc53_web',null)===null", self.main)
+        self.assertNotIn("register_deactivation_hook(__FILE__,function(){delete_option('ojc53_web');});", self.main)
+        self.assertIn("require_once __DIR__.'/core/official56.php';\n    require_once __DIR__.'/core/tiktok77.php';", self.main)
+        self.assertIn("4.0.0-rc.82.1-tiktok77", self.main)
+
+    def test_existing_cycles_and_panel_are_preserved(self):
+        for stage in ("ojc_wx_cycle", "ojc54_cycle", "ojc72_cards_cycle", "ojc56_cycle", "ojc77_cycle"):
+            self.assertIn(stage, self.cycle)
+        self.assertLess(self.web53.index("ojc56_panel"), self.web53.index("ojc77_panel"))
+        self.assertLess(self.web53.index("</form>"), self.web53.index("ojc77_panel"))
+        self.assertLess(self.web53.index("ojc77_panel"), self.web53.index("ojc54_panel"))
+
+    def test_only_draft_inbox_upload_is_used(self):
+        self.assertIn("/v2/post/publish/inbox/video/init/", self.module)
+        self.assertNotIn("/v2/post/publish/video/init/", self.module)
+        self.assertIn("PULL_FROM_URL", self.module)
+        self.assertNotIn("FILE_UPLOAD", self.module)
+        self.assertNotIn("post_info", self.module)
+        self.assertNotIn("privacy_level", self.module)
+
+    def test_fixed_hosts_tls_and_no_redirects(self):
+        self.assertIn("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", self.module)
+        self.assertIn("https://www.tiktok.com/v2/auth/authorize/", self.module)
+        self.assertIn("'redirection'=>0", self.module)
+        self.assertIn("'sslverify'=>true", self.module)
+        self.assertNotIn("open-upload.tiktokapis.com", self.module)
+
+    def test_oauth_state_scopes_and_static_callback(self):
+        self.assertIn("user.info.basic,video.upload", self.module)
+        self.assertIn("https://ojojarocho.online/tiktok-oauth/", self.module)
+        self.assertIn("random_bytes(32)", self.module)
+        self.assertIn("hash_equals", self.module)
+        self.assertIn("set_transient('ojc77_oauth_'", self.module)
+        self.assertIn("'response_type'=>'code'", self.module)
+
+    def test_secrets_are_not_logged_or_dumped(self):
+        body = self.function_body(self.module, "ojc77_log", "ojc77_request")
+        for secret in ("access_token", "refresh_token", "client_secret", "video_url", "sig"):
+            self.assertNotIn(secret, body)
+        for function in ("var_dump", "print_r", "error_log"):
+            self.assertNotIn(function + "(", self.module)
+
+    def test_manual_confirmation_and_safe_automatic_default(self):
+        self.assertIn("'enabled'=>false,'auto'=>false", self.module)
+        upload_action = self.function_body(self.module, "ojc77_upload_action", "ojc77_poll")
+        self.assertIn("empty($_POST['confirm'])", upload_action)
+        settings = self.function_body(self.module, "ojc77_settings_action", "ojc77_disconnect")
+        self.assertIn("empty($_POST['confirm'])", settings)
+        cycle = self.function_body(self.module, "ojc77_cycle", "ojc77_asset")
+        self.assertIn("if(is_array($existing))continue;", cycle)
+        self.assertIn("El reintento automático está detenido", self.module)
+
+    def test_pending_limit_and_status_mapping(self):
+        self.assertIn("ojc77_pending_count()>=5", self.module)
+        self.assertIn("SEND_TO_USER_INBOX", self.module)
+        self.assertIn("PUBLISH_COMPLETE", self.module)
+        self.assertIn("FAILED", self.module)
+        self.assertIn("$polled<3", self.module)
+        self.assertIn("v_inbox_", self.module)
+
+    def test_signed_asset_validation_and_range_support(self):
+        asset = self.function_body(self.module, "ojc77_asset", "ojc77_stream")
+        for expected in ("is_ssl", "hash_equals", "expires", "binding", "ojc55_variant", "ojc77_ready"):
+            self.assertIn(expected, asset)
+        stream = self.function_body(self.module, "ojc77_stream", "ojc77_panel")
+        self.assertIn("HTTP_RANGE", stream)
+        self.assertIn("Content-Range", stream)
+        self.assertIn("Accept-Ranges", stream)
+        self.assertNotIn("wp_redirect", stream)
+
+    def test_video_constraints_and_caption(self):
+        self.assertIn("['facebook','instagram','tiktok']", self.video)
+        self.assertIn("$max=$channel==='tiktok'?180:900", self.video)
+        self.assertIn("'tiktok'=>'TikTok'", self.video)
+        self.assertIn("empty($media['h264'])", self.video)
+        self.assertIn("empty($media['aac'])", self.video)
+        self.assertIn("($media['width']??0)!==1080", self.video)
+        self.assertIn("($media['height']??0)!==1920", self.video)
+
+    def test_reference_files_remain_unmodified(self):
+        reference_main = (ROOT / "reference/ojojarocho-informa-beta.php").read_text(encoding="utf-8")
+        reference_video = (ROOT / "reference/core/video54.php").read_text(encoding="utf-8")
+        reference_cycle = (ROOT / "reference/core/cycle.php").read_text(encoding="utf-8")
+        self.assertNotIn("tiktok77", reference_main)
+        self.assertNotIn("tiktok", reference_video.lower())
+        self.assertNotIn("ojc77", reference_cycle)
+
+    def test_no_common_credential_patterns(self):
+        pattern = re.compile(r"DB_PASSWORD|SECURE_AUTH_KEY|BEGIN (RSA |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{20,}")
+        for path in ROOT.rglob("*"):
+            if path.is_file() and path.suffix != ".zip":
+                self.assertIsNone(pattern.search(path.read_text(encoding="utf-8", errors="ignore")), str(path))
+
+    def test_delivery_zip_contains_only_additive_patch(self):
+        archive_path = ROOT / "ojojarocho-tiktok-drafts-rc82.1.zip"
+        self.assertTrue(archive_path.is_file())
+        expected = {
+            "ojojarocho-informa-beta/ojojarocho-informa-beta.php",
+            "ojojarocho-informa-beta/core/web53.php",
+            "ojojarocho-informa-beta/core/video54.php",
+            "ojojarocho-informa-beta/core/cycle.php",
+            "ojojarocho-informa-beta/core/tiktok77.php",
+        }
+        with ZipFile(archive_path) as archive:
+            self.assertEqual(set(archive.namelist()), expected)
+            self.assertIsNone(archive.testzip())
+            for name in expected:
+                relative = name.removeprefix("ojojarocho-informa-beta/")
+                self.assertEqual(archive.read(name), (ROOT / relative).read_bytes(), name)
+
+
+if __name__ == "__main__":
+    unittest.main()
