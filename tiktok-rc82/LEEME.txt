@@ -12,13 +12,17 @@ Archivo: ojojarocho-tiktok-test.zip
 
 1. Respalda archivos y base de datos.
 2. Extrae el ZIP en wp-content/plugins/ sin desactivar Ojo Jarocho Informa.
-3. Solamente agrega estos dos archivos nuevos:
+3. Solamente agrega estos cuatro archivos nuevos:
    ojojarocho-tiktok-test/ojojarocho-tiktok-test.php
    ojojarocho-informa-beta/core/tiktok77.php
+   ojojarocho-informa-beta/tiktok-media/media.php
+   ojojarocho-informa-beta/tiktok-media/.htaccess
 4. Activa el plugin Ojo Jarocho TikTok Test RC77.
 
 No reemplaza el archivo principal, cycle.php, web53.php, video54.php ni
 official56.php. No modifica cron, OneSignal, Facebook, Instagram ni RC82.1.
+La excepción de mod_security es solamente para tiktok-media/media.php; la
+firma HMAC, expiración, identidad y hash del MP4 siguen siendo obligatorios.
 
 En TikTok Developers configura Sandbox, agrega @ojojarocho en Target users y
 usa las credenciales que muestre Sandbox. En wp-config.php, antes de
@@ -53,6 +57,8 @@ el cargador de prueba y extrae el ZIP completo sobre RC82.1. Contiene solo:
 ojojarocho-informa-beta/ojojarocho-informa-beta.php
 ojojarocho-informa-beta/core/cycle.php
 ojojarocho-informa-beta/core/tiktok77.php
+ojojarocho-informa-beta/tiktok-media/media.php
+ojojarocho-informa-beta/tiktok-media/.htaccess
 
 web53.php, video54.php y official56.php permanecen intactos. La carga
 automática sigue desactivada y requiere otra aprobación expresa.

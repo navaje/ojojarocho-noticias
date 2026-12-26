@@ -19,20 +19,24 @@ Referencias oficiales: [carga de borradores](https://developers.tiktok.com/docs/
 
 Archivo: `tiktok-rc82/ojojarocho-tiktok-test.zip`.
 
-Este ZIP **solamente agrega dos archivos nuevos** al extraerlo en `wp-content/plugins/`:
+Este ZIP **solamente agrega cuatro archivos nuevos** al extraerlo en `wp-content/plugins/`:
 
 ```text
 ojojarocho-tiktok-test/ojojarocho-tiktok-test.php
 ojojarocho-informa-beta/core/tiktok77.php
+ojojarocho-informa-beta/tiktok-media/media.php
+ojojarocho-informa-beta/tiktok-media/.htaccess
 ```
 
-No reemplaza el archivo principal, `cycle.php`, `web53.php`, `video54.php` ni `official56.php`. No modifica el cron, OneSignal, Facebook, Instagram ni la configuración RC82.1. Solamente añade el cargador **Ojo Jarocho TikTok Test RC77** y un submenú propio.
+No reemplaza el archivo principal, `cycle.php`, `web53.php`, `video54.php` ni `official56.php`. No modifica el cron, OneSignal, Facebook, Instagram ni la configuración RC82.1. Solamente añade el cargador **Ojo Jarocho TikTok Test RC77**, un submenú propio y el endpoint de medios.
+
+HostGator respondió HTTP 406 a las descargas de TikTok con `Go-http-client/1.1`. Por eso `.htaccess` desactiva mod_security **solamente para `tiktok-media/media.php`**, no para el sitio. El endpoint conserva la firma HMAC, expiración, identidad, hash del MP4 y soporte de rangos; una solicitud sin firma válida devuelve 404.
 
 Instalación en cPanel:
 
 1. Respalda archivos y base de datos.
 2. En **File Manager**, abre `wp-content/plugins/` y sube el ZIP de prueba.
-3. Extráelo allí y comprueba que aparecen exactamente las dos rutas anteriores.
+3. Extráelo allí y comprueba que aparecen exactamente los cuatro archivos anteriores.
 4. En **Plugins**, activa **Ojo Jarocho TikTok Test RC77**, sin desactivar Ojo Jarocho Informa.
 5. Si aparece un aviso, revisa que RC82.1 siga activo y que `core/tiktok77.php` exista. No instales el parche completo para silenciar el aviso.
 
@@ -83,6 +87,8 @@ Cuando la carga manual y la consulta de estado hayan funcionado, desconecta TikT
 ojojarocho-informa-beta/ojojarocho-informa-beta.php
 ojojarocho-informa-beta/core/cycle.php
 ojojarocho-informa-beta/core/tiktok77.php
+ojojarocho-informa-beta/tiktok-media/media.php
+ojojarocho-informa-beta/tiktok-media/.htaccess
 ```
 
 El archivo principal pasa a identificarse como **4.0.0-rc.82.1-tiktok77** y el ciclo incorpora consulta de estados y carga automática desactivada por defecto. `web53.php`, `video54.php` y `official56.php` permanecen intactos.

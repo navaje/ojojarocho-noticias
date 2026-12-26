@@ -135,6 +135,19 @@ class TestTikTokDrafts(unittest.TestCase):
         caption = self.function_body(self.module, "ojc77_caption", "ojc77_slot")
         self.assertIn("ojc55_caption($job,'instagram')", caption)
 
+    def test_media_endpoint_scopes_firewall_exception_to_signed_stream(self):
+        media = (ROOT / "tiktok-media/media.php").read_text(encoding="utf-8")
+        htaccess = (ROOT / "tiktok-media/.htaccess").read_text(encoding="utf-8")
+        self.assertIn("dirname(__DIR__,4).'/wp-load.php'", media)
+        self.assertIn("ojc77_stream()", media)
+        self.assertIn("<Files \"media.php\">", htaccess)
+        self.assertLess(htaccess.index("<Files \"media.php\">"), htaccess.index("SecRuleEngine Off"))
+        self.assertLess(htaccess.index("SecRuleEngine Off"), htaccess.index("</Files>"))
+        self.assertIn(
+            "https://ojojarocho.online/wp-content/plugins/ojojarocho-informa-beta/tiktok-media/media.php",
+            self.module,
+        )
+
     def test_reference_files_remain_unmodified(self):
         reference_main = (ROOT / "reference/ojojarocho-informa-beta.php").read_text(encoding="utf-8")
         reference_video = (ROOT / "reference/core/video54.php").read_text(encoding="utf-8")
@@ -156,6 +169,8 @@ class TestTikTokDrafts(unittest.TestCase):
             "ojojarocho-informa-beta/ojojarocho-informa-beta.php",
             "ojojarocho-informa-beta/core/cycle.php",
             "ojojarocho-informa-beta/core/tiktok77.php",
+            "ojojarocho-informa-beta/tiktok-media/media.php",
+            "ojojarocho-informa-beta/tiktok-media/.htaccess",
         }
         with ZipFile(archive_path) as archive:
             self.assertEqual(set(archive.namelist()), expected)
@@ -170,6 +185,8 @@ class TestTikTokDrafts(unittest.TestCase):
         expected = {
             "ojojarocho-tiktok-test/ojojarocho-tiktok-test.php",
             "ojojarocho-informa-beta/core/tiktok77.php",
+            "ojojarocho-informa-beta/tiktok-media/media.php",
+            "ojojarocho-informa-beta/tiktok-media/.htaccess",
         }
         with ZipFile(archive_path) as archive:
             self.assertEqual(set(archive.namelist()), expected)
@@ -182,6 +199,9 @@ class TestTikTokDrafts(unittest.TestCase):
                 archive.read("ojojarocho-informa-beta/core/tiktok77.php"),
                 (ROOT / "core/tiktok77.php").read_bytes(),
             )
+            for name in ("media.php", ".htaccess"):
+                archived = "ojojarocho-informa-beta/tiktok-media/" + name
+                self.assertEqual(archive.read(archived), (ROOT / "tiktok-media" / name).read_bytes())
 
 
 if __name__ == "__main__":

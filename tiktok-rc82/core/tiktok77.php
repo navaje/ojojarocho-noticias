@@ -250,7 +250,7 @@ function ojc77_upload($edition,$manual=false){
     $written=is_array($old)?ojc_write($slot,$r):add_option($slot,$r,'',false);
     if(!$written)return 'No se pudo reservar la edición';
     ojc77_track($slot,$edition);
-    $url=add_query_arg(['ojc77mp4'=>$slot,'sig'=>ojc77_sig($slot,$r)],'https://ojojarocho.online/');
+    $url=add_query_arg(['ojc77mp4'=>$slot,'sig'=>ojc77_sig($slot,$r)],'https://ojojarocho.online/wp-content/plugins/ojojarocho-informa-beta/tiktok-media/media.php');
     [$http,$reply]=ojc77_request('/v2/post/publish/inbox/video/init/',$t['access_token'],[
         'source_info'=>['source'=>'PULL_FROM_URL','video_url'=>$url]
     ]);
@@ -334,6 +334,7 @@ function ojc77_stream(){
     if(!defined('DONOTCACHEPAGE'))define('DONOTCACHEPAGE',true);
     $file=ojc77_asset($_GET);
     if(!$file){status_header(404);exit;}
+    while(ob_get_level()>0){if(!ob_end_clean())break;}
     $size=filesize($file);$start=0;$end=$size-1;$status=200;
     $range=$_SERVER['HTTP_RANGE']??'';
     if(is_string($range)&&preg_match('/^bytes=(\d+)-(\d*)$/D',$range,$m)){
