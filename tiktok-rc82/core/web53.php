@@ -164,7 +164,6 @@ function ojc53_panel(){
     ojc56_panel($c,$verified['proofs']);
     echo '<p><label><input type="checkbox" name="agregador" '.checked(ojc_aggregator(),true,false).'> Modo agregador: publicar TODAS las noticias locales (incluida la nota roja) con su titular original, resumen y enlace a la fuente. Sin fotos de terceros.</label></p>';
     echo '<p><label><input type="checkbox" name="confirmed"> Confirmo la revisión de las fuentes, los permisos de consulta y publicación, el respaldo y la detención del cron anterior. Autorizo la publicación pública automática.</label></p><button class="button button-primary" name="op" value="enable">Habilitar web y canales seleccionados</button></form>';
-    ojc77_panel();
     ojc54_panel();
     echo '<h2>Último cron web</h2><pre style="white-space:pre-wrap">'.esc_html(wp_json_encode($last,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></div>';
 }

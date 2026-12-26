@@ -87,7 +87,6 @@ function ojc67_cutoff($cfg){
     foreach(['facebook','instagram'] as $ch){
         if(ojc56_enabled($ch))$since=max($since,(int)$cfg['official'][$ch]['since']);
     }
-    if(function_exists('ojc77_cutoff'))$since=max($since,ojc77_cutoff($cfg));
     return $since;
 }
 function ojc67_items($ids,$cat,$start,$now,$dir,$since,&$skipped){
@@ -158,7 +157,7 @@ function ojc54_download(){
     $id=$_GET['edition']??'';
     if(!is_string($id))wp_die('Solicitud inválida.');
     $ch=$_GET['channel']??'';
-    if(!in_array($ch,['','facebook','instagram','tiktok'],true))wp_die('Canal inválido.');
+    if(!in_array($ch,['','facebook','instagram'],true))wp_die('Canal inválido.');
     check_admin_referer('ojc54_'.$id.($ch?'_'.$ch:''));
     if($ch){
         $v=ojc55_variant($id,$ch,true);
@@ -190,7 +189,7 @@ function ojc54_panel(){
 function ojc55_caption($job,$channel){
     $labels=['general'=>'Locales','seguridad'=>'Seguridad','vialidad'=>'Vialidad','clima'=>'Clima'];
     $cat=$job['key']??'';$day=$job['date']??'';$items=$job['items']??[];
-    if(!in_array($channel,['facebook','instagram','tiktok'],true)||($job['profile']??'')!=='web54'||
+    if(!in_array($channel,['facebook','instagram'],true)||($job['profile']??'')!=='web54'||
        !isset($labels[$cat])||!is_array($items)||!$items||count($items)>5||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$day))return '';
     $dir=ojc53_sources(ojc53_settings()['sources']??[]);
     $tz=new DateTimeZone('America/Mexico_City');$start=(new DateTimeImmutable($day,$tz))->getTimestamp();
@@ -203,17 +202,17 @@ function ojc55_caption($job,$channel){
         $lines[]=count($seen).'. '.$item['title'].' · '.$item['source'].
             ($channel==='facebook'?"\nhttps://ojojarocho.online/?p=".$id:'');
     }
-    $lines[]=in_array($channel,['instagram','tiktok'],true)?'Notas y fuentes originales en ojojarocho.online/noticias-de-hoy/':'Cada nota incluye el enlace al medio original.';
+    $lines[]=$channel==='instagram'?'Notas y fuentes originales en ojojarocho.online/noticias-de-hoy/':'Cada nota incluye el enlace al medio original.';
     return implode("\n\n",$lines);
 }
 function ojc55_variant($id,$channel,$verify=false){
-    if(!in_array($channel,['facebook','instagram','tiktok'],true)||!($file=ojc54_media($id,$verify)))return null;
+    if(!in_array($channel,['facebook','instagram'],true)||!($file=ojc54_media($id,$verify)))return null;
     $d=dirname($file);
     $m=json_decode(file_get_contents($d.'/status.json'),true)['media'];
     $j=json_decode(file_get_contents($d.'/job.json'),true);
     if(isset($m['job55'])&&$m['job55']!==hash_file('sha256',$d.'/job.json'))return null;
-    $length=$m['duration']??0;$max=$channel==='tiktok'?180:900;
-    if(!is_numeric($length)||$length>$max||$length<($channel==='facebook'?4:3)||abs((float)($m['fps']??0)-24)>0.1)return null;
+    $length=$m['duration']??0;
+    if(!is_numeric($length)||$length>900||$length<($channel==='facebook'?4:3)||abs((float)($m['fps']??0)-24)>0.1)return null;
     if($channel==='facebook'&&$length>60){
         $b=$d.'/facebook55';
         if(realpath($b)!==$b)return null;
@@ -236,7 +235,7 @@ function ojc55_variant($id,$channel,$verify=false){
     return ['file'=>$file,'job'=>$j,'seconds'=>$length];
 }
 function ojc55_texts($id){
-    foreach(['facebook'=>'Facebook','instagram'=>'Instagram','tiktok'=>'TikTok'] as $ch=>$label){
+    foreach(['facebook'=>'Facebook','instagram'=>'Instagram'] as $ch=>$label){
         $v=ojc55_variant($id,$ch);
         if(!$v){echo '<p>'.esc_html($label).' · Sin edición compatible disponible.</p>';continue;}
         $text=ojc55_caption($v['job'],$ch);

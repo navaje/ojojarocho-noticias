@@ -16,6 +16,7 @@ class TestTikTokDrafts(unittest.TestCase):
         cls.video = (ROOT / "core/video54.php").read_text(encoding="utf-8")
         cls.cycle = (ROOT / "core/cycle.php").read_text(encoding="utf-8")
         cls.web53 = (ROOT / "core/web53.php").read_text(encoding="utf-8")
+        cls.loader = (ROOT / "test-loader/ojojarocho-tiktok-test.php").read_text(encoding="utf-8")
 
     def function_body(self, source, name, next_name):
         start = source.index("function " + name)
@@ -31,9 +32,20 @@ class TestTikTokDrafts(unittest.TestCase):
     def test_existing_cycles_and_panel_are_preserved(self):
         for stage in ("ojc_wx_cycle", "ojc54_cycle", "ojc72_cards_cycle", "ojc56_cycle", "ojc77_cycle"):
             self.assertIn(stage, self.cycle)
-        self.assertLess(self.web53.index("ojc56_panel"), self.web53.index("ojc77_panel"))
-        self.assertLess(self.web53.index("</form>"), self.web53.index("ojc77_panel"))
-        self.assertLess(self.web53.index("ojc77_panel"), self.web53.index("ojc54_panel"))
+        self.assertIn("add_submenu_page('ojc-web'", self.module)
+        self.assertIn("add_action('admin_menu','ojc77_menu',20)", self.module)
+        self.assertIn("add_action('admin_post_ojc77_poll','ojc77_poll_action')", self.module)
+        self.assertNotIn("ojc77", self.web53)
+        self.assertEqual(self.web53, (ROOT / "reference/core/web53.php").read_text(encoding="utf-8"))
+        self.assertEqual(self.video, (ROOT / "reference/core/video54.php").read_text(encoding="utf-8"))
+
+    def test_independent_loader_does_not_replace_existing_plugin(self):
+        self.assertIn("add_action('plugins_loaded','ojc77_test_loader',20)", self.loader)
+        self.assertIn("WP_PLUGIN_DIR.'/ojojarocho-informa-beta/core/tiktok77.php'", self.loader)
+        self.assertIn("function_exists('ojc77_panel')", self.loader)
+        self.assertIn("function_exists('ojc53_web')", self.loader)
+        self.assertNotIn("ojc77_cycle", self.loader)
+        self.assertNotIn("register_deactivation_hook", self.loader)
 
     def test_only_draft_inbox_upload_is_used(self):
         self.assertIn("/v2/post/publish/inbox/video/init/", self.module)
@@ -85,22 +97,22 @@ class TestTikTokDrafts(unittest.TestCase):
 
     def test_signed_asset_validation_and_range_support(self):
         asset = self.function_body(self.module, "ojc77_asset", "ojc77_stream")
-        for expected in ("is_ssl", "hash_equals", "expires", "binding", "ojc55_variant", "ojc77_ready"):
+        for expected in ("is_ssl", "hash_equals", "expires", "binding", "ojc77_variant", "ojc77_ready"):
             self.assertIn(expected, asset)
-        stream = self.function_body(self.module, "ojc77_stream", "ojc77_panel")
+        stream = self.function_body(self.module, "ojc77_stream", "ojc77_menu")
         self.assertIn("HTTP_RANGE", stream)
         self.assertIn("Content-Range", stream)
         self.assertIn("Accept-Ranges", stream)
         self.assertNotIn("wp_redirect", stream)
 
     def test_video_constraints_and_caption(self):
-        self.assertIn("['facebook','instagram','tiktok']", self.video)
-        self.assertIn("$max=$channel==='tiktok'?180:900", self.video)
-        self.assertIn("'tiktok'=>'TikTok'", self.video)
-        self.assertIn("empty($media['h264'])", self.video)
-        self.assertIn("empty($media['aac'])", self.video)
-        self.assertIn("($media['width']??0)!==1080", self.video)
-        self.assertIn("($media['height']??0)!==1920", self.video)
+        variant = self.function_body(self.module, "ojc77_variant", "ojc77_caption")
+        self.assertIn("ojc54_media($id,$verify)", variant)
+        self.assertIn("$length>180", variant)
+        self.assertIn("$length<3", variant)
+        self.assertIn("abs((float)($m['fps']??0)-24)>0.1", variant)
+        caption = self.function_body(self.module, "ojc77_caption", "ojc77_slot")
+        self.assertIn("ojc55_caption($job,'instagram')", caption)
 
     def test_reference_files_remain_unmodified(self):
         reference_main = (ROOT / "reference/ojojarocho-informa-beta.php").read_text(encoding="utf-8")
@@ -121,8 +133,6 @@ class TestTikTokDrafts(unittest.TestCase):
         self.assertTrue(archive_path.is_file())
         expected = {
             "ojojarocho-informa-beta/ojojarocho-informa-beta.php",
-            "ojojarocho-informa-beta/core/web53.php",
-            "ojojarocho-informa-beta/core/video54.php",
             "ojojarocho-informa-beta/core/cycle.php",
             "ojojarocho-informa-beta/core/tiktok77.php",
         }
@@ -132,6 +142,25 @@ class TestTikTokDrafts(unittest.TestCase):
             for name in expected:
                 relative = name.removeprefix("ojojarocho-informa-beta/")
                 self.assertEqual(archive.read(name), (ROOT / relative).read_bytes(), name)
+
+    def test_independent_test_zip_contains_only_new_files(self):
+        archive_path = ROOT / "ojojarocho-tiktok-test.zip"
+        self.assertTrue(archive_path.is_file())
+        expected = {
+            "ojojarocho-tiktok-test/ojojarocho-tiktok-test.php",
+            "ojojarocho-informa-beta/core/tiktok77.php",
+        }
+        with ZipFile(archive_path) as archive:
+            self.assertEqual(set(archive.namelist()), expected)
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(
+                archive.read("ojojarocho-tiktok-test/ojojarocho-tiktok-test.php"),
+                (ROOT / "test-loader/ojojarocho-tiktok-test.php").read_bytes(),
+            )
+            self.assertEqual(
+                archive.read("ojojarocho-informa-beta/core/tiktok77.php"),
+                (ROOT / "core/tiktok77.php").read_bytes(),
+            )
 
 
 if __name__ == "__main__":

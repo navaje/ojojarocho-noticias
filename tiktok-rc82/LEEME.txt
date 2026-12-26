@@ -1,36 +1,68 @@
 OJO JAROCHO · TIKTOK DRAFTS RC77
 ================================
 
-Integración aditiva para RC82.1: envía ediciones de noticias y clima como
-borradores a la bandeja de TikTok. No usa Direct Post ni publica automáticamente.
+Integración para RC82.1: envía ediciones de noticias y clima como borradores
+a la bandeja de TikTok. No usa Direct Post ni publica automáticamente.
 
-INSTALACIÓN
------------
+HAY DOS PAQUETES. PRIMERO PRUEBA; NO INSTALES EL PARCHE COMPLETO TODAVÍA.
+
+ETAPA A · PRUEBA INDEPENDIENTE
+------------------------------
+Archivo: ojojarocho-tiktok-test.zip
+
 1. Respalda archivos y base de datos.
-2. No desactives el plugin.
-3. Extrae ojojarocho-tiktok-drafts-rc82.1.zip en wp-content/plugins/.
-   Solo reemplaza o agrega los cinco archivos indicados en docs/06-CONFIG_TIKTOK.md.
-4. En Plugins confirma la versión 4.0.0-rc.82.1-tiktok77.
+2. Extrae el ZIP en wp-content/plugins/ sin desactivar Ojo Jarocho Informa.
+3. Solamente agrega estos dos archivos nuevos:
+   ojojarocho-tiktok-test/ojojarocho-tiktok-test.php
+   ojojarocho-informa-beta/core/tiktok77.php
+4. Activa el plugin Ojo Jarocho TikTok Test RC77.
 
-CONFIGURACIÓN
--------------
-En wp-config.php, antes de wp-settings.php:
+No reemplaza el archivo principal, cycle.php, web53.php, video54.php ni
+official56.php. No modifica cron, OneSignal, Facebook, Instagram ni RC82.1.
 
-define('OJ4_WEB_TIKTOK_CLIENT_KEY','AQUI_LA_CLIENT_KEY');
-define('OJ4_WEB_TIKTOK_CLIENT_SECRET','AQUI_EL_CLIENT_SECRET');
+En TikTok Developers configura Sandbox, agrega @ojojarocho en Target users y
+usa las credenciales que muestre Sandbox. En wp-config.php, antes de
+wp-settings.php:
 
-No compartas esos valores. Después abre Ojo Jarocho Web → TikTok · borradores
-RC77 y pulsa Autorizar cuenta TikTok. La página tiktok-oauth debe existir.
+define('OJ4_WEB_TIKTOK_CLIENT_KEY','AQUI_LA_CLIENT_KEY_SANDBOX');
+define('OJ4_WEB_TIKTOK_CLIENT_SECRET','AQUI_EL_CLIENT_SECRET_SANDBOX');
 
-Los borradores y la carga automática nacen desactivados. Primero prueba una
-carga manual con confirmación. TikTok exige máximo 5 borradores pendientes
-por 24 horas y videos compatibles de 3 a 180 segundos en esta integración.
+No compartas esos valores. La página tiktok-oauth debe existir. Abre Ojo Jarocho
+Web → TikTok Drafts RC77 y pulsa Autorizar cuenta TikTok.
+
+Todo nace desactivado. Para la prueba manual, habilita solamente borradores,
+deja la carga automática apagada, descarga y revisa un MP4 y confirma esa
+edición antes de enviarla. Usa Actualizar estados de borradores hasta obtener
+enviada (SEND_TO_USER_INBOX). No publiques contenido real en la prueba técnica.
+
+ETAPA B · PARCHE COMPLETO SOLO DESPUÉS DE LA PRUEBA
+---------------------------------------------------
+Archivo: ojojarocho-tiktok-drafts-rc82.1.zip
+
+Después de una prueba manual correcta, desconecta TikTok, desactiva y elimina
+el cargador de prueba y extrae el ZIP completo sobre RC82.1. Contiene solo:
+
+ojojarocho-informa-beta/ojojarocho-informa-beta.php
+ojojarocho-informa-beta/core/cycle.php
+ojojarocho-informa-beta/core/tiktok77.php
+
+web53.php, video54.php y official56.php permanecen intactos. La carga
+automática sigue desactivada y requiere otra aprobación expresa.
+
+LÍMITES
+-------
+Máximo 5 borradores pendientes por 24 horas. MP4 vertical H.264/AAC de 3 a 180
+segundos y aproximadamente 24 fps. URLs HTTPS firmadas por una hora, sin
+redirecciones y con rangos HTTP. Los errores no se reintentan automáticamente.
 
 VERIFICACIÓN
 ------------
+GitHub Actions ejecuta lint PHP 8.3 y pruebas PHP/Python. Comandos equivalentes:
+
 python -m unittest discover -s tests -v
 php tiktok-rc82/tests/tiktok77_test.php
+unzip -t tiktok-rc82/ojojarocho-tiktok-test.zip
 unzip -t tiktok-rc82/ojojarocho-tiktok-drafts-rc82.1.zip
 
-La prueba PHP usa HTTP simulado, requiere PHP 7.4+ y no contacta a TikTok.
-Consulta docs/06-CONFIG_TIKTOK.md para Sandbox, App Review y solución de errores.
+Las pruebas usan HTTP simulado y no contactan a TikTok. Consulta
+docs/06-CONFIG_TIKTOK.md para Sandbox, App Review y solución de errores.

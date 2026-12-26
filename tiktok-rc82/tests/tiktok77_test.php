@@ -48,15 +48,14 @@ function ojc54_root(){return false;}
 function ojc54_schedule($now){return ['2026-12-25',0,['clima'=>'Clima']];}
 function ojc_event($key){return ['touched'=>time()];}
 function get_post_meta($id,$key,$single){return 'key';}
-function ojc55_variant($id,$channel,$verify=false){
-    global $mediaFile;
-    if($channel!=='tiktok')return null;
-    return ['file'=>$mediaFile,'job'=>['profile'=>'web54','date'=>'2026-12-25','key'=>'clima','items'=>[]],'seconds'=>10];
-}
-function ojc55_caption($job,$channel){return $channel==='tiktok'?'Caption de prueba':'';}
+function ojc54_media($id,$verify=false){global $mediaFile;return $mediaFile;}
+function ojc55_caption($job,$channel){return $channel==='instagram'?'Caption de prueba':'';}
 function ok($condition,$message){global $assertions;if(!$condition)throw new RuntimeException($message);$assertions++;}
 function response($code,$data){return ['code'=>$code,'body'=>json_encode($data)];}
-$mediaFile=tempnam(sys_get_temp_dir(),'ojc77-');file_put_contents($mediaFile,'mp4-test');
+$mediaDir=sys_get_temp_dir().'/ojc77-'.bin2hex(random_bytes(4));mkdir($mediaDir,0700,true);
+$mediaFile=$mediaDir.'/reel.mp4';file_put_contents($mediaFile,'mp4-test');
+file_put_contents($mediaDir.'/status.json',json_encode(['media'=>['duration'=>10,'fps'=>24]]));
+file_put_contents($mediaDir.'/job.json',json_encode(['profile'=>'web54','date'=>'2026-12-25','key'=>'clima','items'=>[]]));
 require dirname(__DIR__).'/core/tiktok77.php';
 $validToken=['access_token'=>'access-test','refresh_token'=>'refresh-test','open_id'=>'open-test','expires_in'=>86400,'refresh_expires_in'=>31536000,'scope'=>'user.info.basic,video.upload'];
 $tokens=ojc77_token_response($validToken);
@@ -104,5 +103,5 @@ for($i=0;$i<5;$i++){
 ok(ojc77_pending_count()===5,'Conteo de pendientes incorrecto');
 $before=count($httpCalls);$result=ojc77_upload('2026-12-25-general',true);
 ok(strpos($result,'Límite de 5')!==false&&count($httpCalls)===$before,'Límite de pendientes no aplicado');
-unlink($mediaFile);
+unlink($mediaFile);unlink($mediaDir.'/status.json');unlink($mediaDir.'/job.json');rmdir($mediaDir);
 echo 'OK '.$assertions." aserciones\n";

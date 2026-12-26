@@ -28,6 +28,17 @@ function ojc77_cutoff($cfg){
     $c=ojc77_config();
     return !empty($c['auto'])&&ojc77_ready()?(int)$c['authorized_at']:0;
 }
+function ojc77_variant($id,$verify=false){
+    if(!($file=ojc54_media($id,$verify)))return null;
+    $d=dirname($file);$m=json_decode(file_get_contents($d.'/status.json'),true)['media'];$j=json_decode(file_get_contents($d.'/job.json'),true);
+    if(isset($m['job55'])&&$m['job55']!==hash_file('sha256',$d.'/job.json'))return null;
+    $length=$m['duration']??0;
+    if(!is_numeric($length)||$length>180||$length<3||abs((float)($m['fps']??0)-24)>0.1)return null;
+    return ['file'=>$file,'job'=>$j,'seconds'=>$length];
+}
+function ojc77_caption($job){
+    return ojc55_caption($job,'instagram');
+}
 function ojc77_slot($edition){
     return 'ojc77_'.hash('sha256',ojc_identity().'|tiktok|'.$edition);
 }
@@ -88,7 +99,7 @@ function ojc77_refresh(){
 }
 function ojc77_back($message){
     set_transient('ojc77_notice_'.get_current_user_id(),$message,120);
-    $url=wp_get_referer()?wp_get_referer():admin_url('admin.php?page=ojc-web');
+    $url=wp_get_referer()?wp_get_referer():admin_url('admin.php?page=ojc77');
     wp_safe_redirect($url);exit;
 }
 function ojc77_oauth_start(){
@@ -107,7 +118,7 @@ function ojc77_oauth_start(){
 }
 function ojc77_oauth_result($title,$message,$status=200){
     status_header($status);nocache_headers();header('X-Robots-Tag: noindex, nofollow');
-    echo '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc_html($title).'</title><body style="font-family:sans-serif;max-width:720px;margin:48px auto;padding:24px"><h1>'.esc_html($title).'</h1><p>'.esc_html($message).'</p><p><a href="'.esc_url(admin_url('admin.php?page=ojc-web')).'">Volver a Ojo Jarocho Web</a></p></body></html>';
+    echo '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc_html($title).'</title><body style="font-family:sans-serif;max-width:720px;margin:48px auto;padding:24px"><h1>'.esc_html($title).'</h1><p>'.esc_html($message).'</p><p><a href="'.esc_url(admin_url('admin.php?page=ojc77')).'">Volver a TikTok Drafts RC77</a></p></body></html>';
     exit;
 }
 function ojc77_oauth_callback(){
@@ -176,8 +187,8 @@ function ojc77_upload($edition,$manual=false){
     if(!ojc77_ready()||($manual?!ojc77_admin():empty($c['auto'])))return 'TikTok no está autorizado para esta acción';
     if(ojc77_pending_count()>=5)return 'Límite de 5 borradores pendientes en 24 horas';
     $t=ojc77_refresh();if(!$t)return 'La sesión TikTok expiró; vuelve a autorizar la cuenta';
-    $v=ojc55_variant($edition,'tiktok',true);
-    $caption=$v?ojc55_caption($v['job'],'tiktok'):'';
+    $v=ojc77_variant($edition,true);
+    $caption=$v?ojc77_caption($v['job']):'';
     if(!$v||!$caption)return 'Edición no compatible · se requieren MP4 H.264/AAC vertical de 3 a 180 segundos';
     if(!$manual){
         if(filemtime($v['file'])<=(int)$c['authorized_at'])return 'La edición es anterior a la autorización TikTok';
@@ -252,8 +263,8 @@ function ojc77_cycle(){
         foreach($cats as $cat=>$label){
             $edition=$day.'-'.$cat;$slot=ojc77_slot($edition);$existing=get_option($slot,null);
             if(is_array($existing))continue;
-            $v=ojc55_variant($edition,'tiktok',true);
-            if(!$v||!ojc55_caption($v['job'],'tiktok'))continue;
+            $v=ojc77_variant($edition,true);
+            if(!$v||!ojc77_caption($v['job']))continue;
             $out[]=ojc77_upload($edition,false);break;
         }
     }
@@ -268,7 +279,7 @@ function ojc77_asset($q){
        !is_numeric($r['expires']??null)||!in_array($r['state']??'', ['cargando','pendiente'],true)||
        ($r['expires']??0)<=time()||!ojc77_ready()||($r['binding']??'')!==($c['binding']??'')||
        !hash_equals(ojc77_sig($key,$r),$sig)||$key!==ojc77_slot($r['edition']??''))return null;
-    $v=ojc55_variant($r['edition'],'tiktok',true);$caption=$v?ojc55_caption($v['job'],'tiktok'):'';
+    $v=ojc77_variant($r['edition'],true);$caption=$v?ojc77_caption($v['job']):'';
     if(!$v||!$caption||!hash_equals((string)$r['hash'],hash('sha256',hash_file('sha256',$v['file']).'|'.$caption)))return null;
     return $v['file'];
 }
@@ -296,6 +307,19 @@ function ojc77_stream(){
     }
     fclose($fp);exit;
 }
+function ojc77_menu(){
+    add_submenu_page('ojc-web','TikTok Drafts RC77','TikTok Drafts RC77','manage_options','ojc77','ojc77_panel');
+}
+function ojc77_poll_action(){
+    if(!ojc77_admin())wp_die('Acceso restringido.');
+    check_admin_referer('ojc77_poll');
+    $out=[];$n=0;
+    foreach(ojc77_index()['slots'] as $slot=>$edition){
+        $r=get_option($slot,[]);
+        if(($r['state']??'')==='pendiente'&&!empty($r['publish_id'])&&$n<3){$out[]=ojc77_poll($slot,$r);$n++;}
+    }
+    ojc77_back($out?implode(' / ',$out):'TikTok · sin borradores pendientes');
+}
 function ojc77_panel(){
     if(!ojc77_admin())return;
     $notice=get_transient('ojc77_notice_'.get_current_user_id());
@@ -316,14 +340,18 @@ function ojc77_panel(){
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" onsubmit="return confirm(\'¿Desconectar TikTok?\')"><input type="hidden" name="action" value="ojc77_disconnect">';wp_nonce_field('ojc77_disconnect');
         echo '<button class="button">Desconectar TikTok</button></form>';
     }
+    if($t){
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ojc77_poll">';wp_nonce_field('ojc77_poll');
+        echo '<button class="button">Actualizar estados de borradores</button></form>';
+    }
     $base=ojc54_root();$jobs=$base?glob($base.'/jobs-web54/????-??-??-*',GLOB_ONLYDIR)?:[]:[];rsort($jobs);
     foreach(array_slice($jobs,0,8) as $job){
-        $edition=basename($job);$v=ojc55_variant($edition,'tiktok',true);
-        if(!$v)continue;$caption=ojc55_caption($v['job'],'tiktok');if(!$caption)continue;
+        $edition=basename($job);$v=ojc77_variant($edition,true);
+        if(!$v)continue;$caption=ojc77_caption($v['job']);if(!$caption)continue;
         $slot=ojc77_slot($edition);$r=get_option($slot,[]);
         echo '<details><summary>'.esc_html($edition.' · '.$v['seconds'].' s · '.($r['state']??'sin enviar')).'</summary>';
         echo '<pre style="white-space:pre-wrap">'.esc_html($caption).'</pre>';
-        $url=wp_nonce_url(admin_url('admin-post.php?action=ojc54_download&edition='.$edition.'&channel=tiktok'),'ojc54_'.$edition.'_tiktok');
+        $url=wp_nonce_url(admin_url('admin-post.php?action=ojc54_download&edition='.$edition),'ojc54_'.$edition);
         echo '<p><a href="'.esc_url($url).'">Descargar MP4 para revisar</a></p>';
         if($ready&&(!$r||($r['state']??'')==='error')){
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ojc77_upload"><input type="hidden" name="edition" value="'.esc_attr($edition).'">';wp_nonce_field('ojc77_upload_'.$edition);
@@ -334,7 +362,9 @@ function ojc77_panel(){
     $log=(array)get_option('ojc77_log',[]);if($log)echo '<h3>Historial TikTok</h3><p>'.implode('<br>',array_map('esc_html',array_slice($log,0,20))).'</p>';
 }
 
+add_action('admin_menu','ojc77_menu',20);
 add_action('admin_post_ojc77_oauth_start','ojc77_oauth_start');
+add_action('admin_post_ojc77_poll','ojc77_poll_action');
 add_action('admin_post_ojc77_settings','ojc77_settings_action');
 add_action('admin_post_ojc77_upload','ojc77_upload_action');
 add_action('admin_post_ojc77_disconnect','ojc77_disconnect');
