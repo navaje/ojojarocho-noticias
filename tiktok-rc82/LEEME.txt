@@ -39,6 +39,10 @@ Si existe un error con publish_id, Actualizar estados también consulta ese erro
 sin crear otra subida. El panel muestra downloaded_bytes, tamaño local y log_id
 para diagnosticar la descarga. No incluye tokens ni credenciales.
 
+Para aislar internal existe una sola prueba opcional con el MP4 oficial de
+TikTok, URL fija y confirmación administrativa. Usa un registro independiente;
+no utiliza general ni clima ni permite repeticiones accidentales.
+
 ETAPA B · PARCHE COMPLETO SOLO DESPUÉS DE LA PRUEBA
 ---------------------------------------------------
 Archivo: ojojarocho-tiktok-drafts-rc82.1.zip

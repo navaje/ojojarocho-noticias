@@ -55,6 +55,18 @@ class TestTikTokDrafts(unittest.TestCase):
         self.assertNotIn("post_info", self.module)
         self.assertNotIn("privacy_level", self.module)
 
+    def test_official_sample_is_fixed_separate_and_confirmed(self):
+        self.assertIn(
+            "https://sf16-va.tiktokcdn.com/obj/eden-va2/uvpapzpbxjH-aulauvJ-WV%5B%5B/ljhwZthlaukjlkulzlp/3min.mp4",
+            self.module,
+        )
+        self.assertIn("add_action('admin_post_ojc77_sample','ojc77_sample_action')", self.module)
+        action = self.function_body(self.module, "ojc77_sample_action", "ojc77_upload")
+        self.assertIn("check_admin_referer('ojc77_sample')", action)
+        self.assertIn("empty($_POST['confirm'])", action)
+        self.assertNotIn("$_POST['video_url']", self.module)
+        self.assertIn("Diagnóstico oficial ya registrado", self.module)
+
     def test_fixed_hosts_tls_and_no_redirects(self):
         self.assertIn("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", self.module)
         self.assertIn("https://www.tiktok.com/v2/auth/authorize/", self.module)

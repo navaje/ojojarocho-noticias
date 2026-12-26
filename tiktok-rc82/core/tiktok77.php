@@ -185,6 +185,42 @@ function ojc77_pending_count(){
     }
     return $n;
 }
+function ojc77_sample_url(){
+    return 'https://sf16-va.tiktokcdn.com/obj/eden-va2/uvpapzpbxjH-aulauvJ-WV%5B%5B/ljhwZthlaukjlkulzlp/3min.mp4';
+}
+function ojc77_sample_upload(){
+    if(!ojc77_ready()||!ojc77_admin())return 'TikTok no está autorizado para esta acción';
+    if(ojc77_pending_count()>=5)return 'Límite de 5 borradores pendientes en 24 horas';
+    $edition='diagnostico-oficial';$slot=ojc77_slot($edition);$old=get_option($slot,null);
+    if(is_array($old)){
+        if(($old['identity']??'')!==ojc_identity())return 'Reserva TikTok de otra instalación';
+        return 'Diagnóstico oficial ya registrado · '.($old['state']??'error');
+    }
+    $t=ojc77_refresh();if(!$t)return 'La sesión TikTok expiró; vuelve a autorizar la cuenta';
+    $c=ojc77_config();$r=['identity'=>ojc_identity(),'edition'=>$edition,'binding'=>$c['binding'],'state'=>'cargando','sample'=>true,
+        'expires'=>time()+3600,'attempts'=>1,'at'=>time(),'updated'=>time()];
+    if(!add_option($slot,$r,'',false))return 'No se pudo reservar el diagnóstico';
+    ojc77_track($slot,$edition);
+    [$http,$reply]=ojc77_request('/v2/post/publish/inbox/video/init/',$t['access_token'],[
+        'source_info'=>['source'=>'PULL_FROM_URL','video_url'=>ojc77_sample_url()]
+    ]);
+    $data=is_array($reply['data']??null)?$reply['data']:[];$error=is_array($reply['error']??null)?$reply['error']:[];
+    $publish_id=$data['publish_id']??'';$code=$error['code']??'http_error';
+    $ok=$http===200&&($error['code']??'')==='ok'&&is_string($publish_id)&&strpos($publish_id,'v_inbox_')===0&&strlen($publish_id)<=64;
+    $r['http']=$http;$r['updated']=time();
+    $r['log_id']=isset($error['log_id'])&&is_string($error['log_id'])?preg_replace('/[^a-z0-9]/i','',substr($error['log_id'],0,80)):'';
+    if($ok){$r['state']='pendiente';$r['publish_id']=$publish_id;}else{$r['state']='error';$r['code']=is_string($code)?$code:'invalid_response';}
+    if(!ojc_write($slot,$r))throw new RuntimeException('No se confirmó el diagnóstico TikTok');
+    ojc77_log($edition,$r['state'],$http,$r['code']??'',['log'=>$r['log_id']]);
+    $message=$ok?'Diagnóstico oficial iniciado · '.$publish_id:'Diagnóstico oficial · HTTP '.$http.' · '.($r['code']??'invalid_response');
+    return $r['log_id']?$message.' · log='.$r['log_id']:$message;
+}
+function ojc77_sample_action(){
+    if(!ojc77_admin())wp_die('Acceso restringido.');
+    check_admin_referer('ojc77_sample');
+    if(empty($_POST['confirm']))ojc77_back('Debes confirmar la prueba con el video oficial de TikTok.');
+    ojc77_back(ojc77_sample_upload());
+}
 function ojc77_upload($edition,$manual=false){
     if(!preg_match('/^\d{4}-\d{2}-\d{2}-(clima|general|seguridad|vialidad)$/D',(string)$edition))return 'Edición no válida';
     $c=ojc77_config();
@@ -354,6 +390,13 @@ function ojc77_panel(){
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ojc77_poll">';wp_nonce_field('ojc77_poll');
         echo '<button class="button">Actualizar estados de borradores</button></form>';
     }
+    $sampleSlot=ojc77_slot('diagnostico-oficial');$sample=get_option($sampleSlot,[]);
+    echo '<h3>Diagnóstico con video oficial de TikTok</h3><p>Prueba PULL_FROM_URL con el MP4 oficial de la guía de TikTok; no utiliza tus ediciones.</p>';
+    if($sample)echo '<p>Estado · <strong>'.esc_html($sample['state']??'error').'</strong> · HTTP '.(int)($sample['http']??0).' · '.esc_html($sample['code']??'').(!empty($sample['log_id'])?' · log='.esc_html($sample['log_id']):'').'</p>';
+    if($ready&&!$sample){
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ojc77_sample">';wp_nonce_field('ojc77_sample');
+        echo '<p><label><input type="checkbox" name="confirm"> Autorizo una prueba como borrador con el video oficial de TikTok.</label></p><button class="button">Probar video oficial de TikTok</button></form>';
+    }
     $base=ojc54_root();$jobs=$base?glob($base.'/jobs-web54/????-??-??-*',GLOB_ONLYDIR)?:[]:[];rsort($jobs);
     foreach(array_slice($jobs,0,8) as $job){
         $edition=basename($job);$v=ojc77_variant($edition,true);
@@ -377,6 +420,7 @@ function ojc77_panel(){
 add_action('admin_menu','ojc77_menu',20);
 add_action('admin_post_ojc77_oauth_start','ojc77_oauth_start');
 add_action('admin_post_ojc77_poll','ojc77_poll_action');
+add_action('admin_post_ojc77_sample','ojc77_sample_action');
 add_action('admin_post_ojc77_settings','ojc77_settings_action');
 add_action('admin_post_ojc77_upload','ojc77_upload_action');
 add_action('admin_post_ojc77_disconnect','ojc77_disconnect');

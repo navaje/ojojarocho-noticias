@@ -67,6 +67,8 @@ define('OJ4_WEB_TIKTOK_CLIENT_SECRET','AQUI_EL_CLIENT_SECRET_SANDBOX');
 
 Si una carga queda en `error` pero tiene `publish_id`, **Actualizar estados de borradores** también puede consultar ese error existente sin crear otra subida. El panel muestra `downloaded_bytes` junto al tamaño del MP4 local y el `log_id` de TikTok para distinguir una descarga incompleta de un fallo posterior. Estos datos no incluyen tokens ni credenciales.
 
+Para aislar un fallo `internal`, el panel de prueba ofrece una sola prueba con el **MP4 oficial publicado en la guía de TikTok**, mediante una URL fija y confirmación administrativa. Si el video oficial llega a `enviada` pero los MP4 locales fallan, debe revisarse la entrega local; si también falla con `internal`, debe escalarse a TikTok con los `log_id`. Esta prueba tiene un registro independiente, no utiliza `general` ni `clima` y no se puede repetir accidentalmente.
+
 Después, solamente si decides hacer la demostración completa para App Review, el creador puede publicar manualmente y el estado siguiente será `publicado` al consultar `PUBLISH_COMPLETE`.
 
 Para desconectar, usa **Desconectar TikTok** y revoca también el acceso desde la cuenta TikTok. No actives la carga automática en esta etapa.
